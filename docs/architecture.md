@@ -25,7 +25,7 @@ Code, though.
 | `workflows/` as plain Markdown | Same problem; and workflows are procedures that users want to trigger. | Each workflow is a skill: `/engineering-team:feature-development` etc. Claude also loads them automatically when the request matches. |
 | `templates/` at the root | Same distribution problem. | Templates live with the standards skill and are referenced by relative path. |
 | Single `install.ps1` | Windows-only, and would reimplement what the CLI already does. | `install.ps1` and `install.sh` as thin wrappers over the CLI with identical behavior (`install`, `update`, `status`, `uninstall`). |
-| "Agent teams" for coordination | Agent teams are experimental, off by default, and have no nesting or session resumption. | Subagents. The Technical Lead delegates through the stable `Agent` tool; nested delegation is supported. |
+| "Agent teams" for coordination | Agent teams are experimental, off by default, and have no nesting or session resumption. | Subagents. The Technical Lead delegates through the stable `Agent` tool; specialists report back to it (one level of delegation). |
 
 ## 2. Recommended architecture
 
@@ -86,7 +86,9 @@ Two supported modes:
    `claude --agent engineering-team:technical-lead`. The lead talks to the
    user directly, and its delegations are first-level subagents.
 2. **As a subagent**: the default Claude session delegates to it
-   automatically for non-trivial engineering requests, based on its description.
+   automatically for non-trivial engineering requests, based on its
+   description. It can delegate further only where nested subagents are
+   allowed (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` > 1); otherwise it works alone.
 
 In subagent mode the `skills:` frontmatter preloads `engineering-standards`.
 In main-session mode preloading does not apply, so the agent's prompt tells

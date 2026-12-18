@@ -35,7 +35,7 @@ user ──► technical-lead
 
 | Tier | Plan | Delegation | Review |
 |---|---|---|---|
-| Trivial | none | none | check run |
+| Trivial | none | none | check run + self-review of diff |
 | Small | one line | optional, one engineer | self-review of diff |
 | Medium | short inline | selective | independent |
 | Large | written template + ADRs | parallel specialists | independent + QA |
@@ -58,13 +58,16 @@ Three layers, each with one job:
 Main session: `--model` and `--effort` override the lead's own model and
 effort, for example `scripts/team.sh --model sonnet --effort high`.
 
-Precedence, as documented by Claude Code and confirmed by tests here:
+Precedence, as documented by Claude Code (model order also confirmed by
+tests here, including that an agent's `model:` beats
+`CLAUDE_CODE_SUBAGENT_MODEL` unless `_FORCE=1` is set):
 
 - **Model of a subagent:** Agent-call `model` > agent `model:` >
   `CLAUDE_CODE_SUBAGENT_MODEL` > caller's model. Setting
   `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` makes the environment variable win.
 - **Effort of a subagent:** `CLAUDE_CODE_EFFORT_LEVEL` > Agent-call `effort`
-  > agent `effort:` > session effort.
+  > agent `effort:` > `CLAUDE_CODE_SUBAGENT_EFFORT` > session effort (same
+  model only).
 - **What a tier alias means** (`opus`, `sonnet`, `haiku`): the
   `ANTHROPIC_DEFAULT_*_MODEL` environment variables. Profiles set these.
 
@@ -81,6 +84,12 @@ Limitations:
 - On Bedrock/Vertex/Foundry aliases map to that provider's models; adjust
   the model IDs in profiles.
 - A managed `availableModels` allowlist overrides all of the above.
+- The lead delegates reliably when it is the **main session agent** (tested).
+  When the lead itself runs as a subagent, it can delegate only if nested
+  subagents are allowed (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` above 1;
+  the documented default is 3). Some hosted environments set it to 1; then
+  the lead works alone in subagent mode. Use `scripts/team.*` or
+  `claude --agent` for team work.
 
 ## Where things live
 

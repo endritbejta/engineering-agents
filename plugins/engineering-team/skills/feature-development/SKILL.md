@@ -35,8 +35,8 @@ approval or a major decision the user has not agreed to.
 
 - Do Small work yourself or with one `software-engineer`.
 - **Medium/Large:** brief `software-engineer` agents per team.md; parallel
-  engineers get disjoint files or worktree isolation. Tests that express the
-  acceptance criteria are written alongside the code.
+  engineers get disjoint files or worktree isolation. Each brief says who
+  writes the acceptance tests (the engineer by default, see team.md).
 
 ## 4. Verify
 

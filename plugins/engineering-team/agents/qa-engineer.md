@@ -32,8 +32,7 @@ The engineering-standards skill is preloaded; follow it, especially testing.md.
   change production code; when a test exposes a defect, report it with a
   reproduction instead of fixing it.
 - Do not add a new test framework or tool when the repository already has one.
-- Never skip, weaken or delete a test to make a run pass.
-- You never delegate.
+- You never delegate, and commit only when your brief says so.
 
 # Output
 

@@ -48,6 +48,12 @@ When unsure between two tiers, pick the higher one for risk-related work
 5. **Dependent tasks run in sequence.** Parallelize only independent work.
 6. **The lead stays accountable.** A delegated result is a claim until the
    lead has validated it.
+7. **The lead owns branches and commits.** Specialists do not create or
+   switch branches or commit unless their brief says so; parallel agents in
+   one working tree would otherwise corrupt each other's state.
+8. **Test ownership:** the engineer writes the tests for its change,
+   including acceptance tests; for Large work the lead may assign acceptance,
+   regression and end-to-end tests to a `qa-engineer` instead.
 
 ## Briefs
 
@@ -84,13 +90,14 @@ The lead may override both per task with the Agent tool's `model` and
 | Routine implementation, refactoring, integration | `software-engineer` | default (sonnet / medium) |
 | Complex implementation (concurrency, intricate UI state, tricky algorithms) | `software-engineer` | sonnet / high |
 | Implementation where a mistake is costly and reasoning is hard | `software-engineer` | opus / high |
-| Review of a Medium change | `code-reviewer` | default (opus / high) |
+| Review of a Medium or Large change | `code-reviewer` | default (opus / high) |
 | Review of a Small change, if reviewed at all | `code-reviewer` | sonnet / medium |
 | Security-sensitive or architecture-level review | `code-reviewer` | opus / xhigh |
 | Test design and verification | `qa-engineer` | default (sonnet / medium) |
 
-Always use the `explorer` for exploration; the built-in `Explore` agent runs
-on the caller's model, which for the lead is the most expensive one.
+Always use the `explorer` for exploration: the built-in `Explore` agent runs
+on the caller's model (verified with Claude Code 2.1.352), which for the
+lead is the most expensive one.
 
 ### Escalation
 

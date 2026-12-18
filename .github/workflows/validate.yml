@@ -16,12 +16,26 @@ jobs:
         with:
           node-version: 22
       - name: Install Claude Code
-        run: npm install -g @anthropic-ai/claude-code
+        # Pinned so validation only changes when we bump it deliberately.
+        run: npm install -g @anthropic-ai/claude-code@2.1.352
       - name: Validate marketplace
         run: claude plugin validate . --strict
       - name: Validate plugin
         run: claude plugin validate ./plugins/engineering-team --strict
-      - name: Check JSON files
-        run: for f in profiles/*.json; do node -e "JSON.parse(require('fs').readFileSync('$f','utf8'))" && echo "ok $f"; done
-      - name: Check install.sh syntax
-        run: bash -n scripts/install.sh
+      - name: Check JSON manifests
+        run: |
+          for f in .claude-plugin/marketplace.json plugins/*/.claude-plugin/plugin.json; do
+            node -e "JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8'))" "$f"
+            echo "ok $f"
+          done
+      - name: Check shell scripts
+        run: for f in scripts/*.sh; do bash -n "$f" && echo "ok $f"; done
+      - name: Check PowerShell scripts parse
+        shell: pwsh
+        run: |
+          foreach ($f in Get-ChildItem scripts/*.ps1) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors) | Out-Null
+            if ($errors) { $errors | ForEach-Object { Write-Error "$($f.Name): $_" }; exit 1 }
+            "ok $($f.Name)"
+          }

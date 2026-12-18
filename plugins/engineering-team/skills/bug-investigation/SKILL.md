@@ -17,6 +17,9 @@ Collect the exact symptom: error messages, stack traces, logs, failing test
 output, steps to reproduce, environment, and when it started. Check recent
 changes to the affected area (`git log`, related commits).
 
+Classify the tier (team.md) once the scope is clear; it decides the
+review in step 5.
+
 ## 2. Reproduce
 
 Reproduce the bug locally, ideally as a failing automated test. If it cannot

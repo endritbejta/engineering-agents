@@ -20,7 +20,7 @@ Team review: roster, model/effort configuration, delegation rules, standards.
   databases, accessibility, infrastructure, performance), `git-and-delivery.md`,
   `team.md`; dependency and logging rules; new handoff-report template.
 - Workflows aligned with complexity tiers and named agents.
-- CI workflow validating manifests on every push.
+- CI workflow (pinned Claude Code) validating manifests, JSON, shell and PowerShell scripts; `.gitattributes` for line endings.
 - Docs: `docs/team.md` overview, ADR-0004 (roster), ADR-0005 (model/effort).
 
 ## 0.1.0 - 2026-12-18
