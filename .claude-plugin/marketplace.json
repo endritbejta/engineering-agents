@@ -1,0 +1,17 @@
+{
+  "name": "engineering-agents",
+  "description": "A reusable AI software engineering team for Claude Code: specialized agents, shared engineering standards and workflows.",
+  "owner": {
+    "name": "Endrit Bejta",
+    "url": "https://github.com/endritbejta"
+  },
+  "plugins": [
+    {
+      "name": "engineering-team",
+      "source": "./plugins/engineering-team",
+      "description": "Technical Lead orchestrator, shared engineering standards, and feature/bug/audit workflows.",
+      "category": "development",
+      "tags": ["engineering", "agents", "workflows", "standards"]
+    }
+  ]
+}

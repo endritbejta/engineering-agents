@@ -1,0 +1,181 @@
+# Engineering Agents
+
+A reusable AI software engineering team for [Claude Code](https://code.claude.com),
+distributed as a Claude Code **plugin marketplace**. Install it once per
+machine and use it in any repository, whatever the stack.
+
+The `engineering-team` plugin provides:
+
+| Component | Name | What it does |
+|---|---|---|
+| Agent | `engineering-team:technical-lead` | Senior lead and orchestrator: inspects the repo, decides the approach, plans, delegates, verifies, reports with evidence |
+| Skill | `/engineering-team:engineering-standards` | The shared rulebook: principles, code quality, security baseline, autonomy and approval rules, templates |
+| Skill | `/engineering-team:feature-development` | Understand, plan, implement, verify, review, report |
+| Skill | `/engineering-team:bug-investigation` | Reproduce, isolate root cause, fix with regression test, verify |
+| Skill | `/engineering-team:project-audit` | Read-only health audit with prioritized findings |
+
+Why it is built this way: [docs/architecture.md](docs/architecture.md).
+How to extend it: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Requirements
+
+- Claude Code installed and signed in (`claude --version` works).
+- Access to this GitHub repository. For a private repository, Git on the
+  machine must be able to clone it (GitHub CLI login or Git Credential Manager).
+
+## Install
+
+**Windows (PowerShell):**
+
+```powershell
+git clone https://github.com/endritbejta/engineering-agents.git
+cd engineering-agents
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
+```
+
+**macOS / Linux:**
+
+```bash
+git clone https://github.com/endritbejta/engineering-agents.git
+```
+```bash
+cd engineering-agents && ./scripts/install.sh
+```
+
+The script checks for the `claude` CLI, adds the `engineering-agents`
+marketplace from GitHub (if missing), installs or updates the plugin, and
+validates that it is installed and enabled. It is safe to re-run. It only
+calls the official `claude plugin` CLI, which adds its own two settings
+entries and leaves the rest of your configuration alone.
+
+**Without the script** (any OS):
+
+```bash
+claude plugin marketplace add endritbejta/engineering-agents
+```
+```bash
+claude plugin install engineering-team@engineering-agents
+```
+
+Restart Claude Code (or run `/reload-plugins`) after installing.
+
+### Options
+
+| PowerShell | Bash | Meaning |
+|---|---|---|
+| `-Action install` | `install` | Default. Add marketplace if missing, install or update |
+| `-Action update` | `update` | Pull the latest release |
+| `-Action status` | `status` | Show installed version; exit 1 if missing or disabled |
+| `-Action uninstall` | `uninstall` | Remove plugin and marketplace only |
+| `-Source <src>` | `--source <src>` | `owner/repo` (default), git URL, or local clone path; append `#<ref>` to pin a branch or tag |
+| `-Scope <scope>` | `--scope <scope>` | `user` (default, all projects), `project` (shared via the repo's `.claude/settings.json`), `local` |
+
+## Update
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Action update
+```
+```bash
+./scripts/install.sh update
+```
+
+Or inside Claude Code: `/plugin marketplace update engineering-agents`. To
+update automatically, enable auto-update for the marketplace in `/plugin`.
+Machines receive a new release only when the plugin `version` is bumped.
+
+## Use
+
+Start a session led by the Technical Lead (recommended for real work):
+
+```bash
+claude --agent engineering-team:technical-lead
+```
+
+Or work in a normal session: Claude delegates non-trivial engineering
+requests to the Technical Lead automatically, and you can ask for it by name
+("use the technical-lead agent to ..."). Run workflows directly:
+
+```text
+/engineering-team:project-audit
+/engineering-team:feature-development add CSV export to the reports page
+/engineering-team:bug-investigation checkout fails with 500 when the cart is empty
+```
+
+To make it the default agent in one repository, set `"agent":
+"engineering-team:technical-lead"` in that repository's `.claude/settings.json`.
+
+### Make the team available to everyone in a repository
+
+From the target repository:
+
+```bash
+claude plugin install engineering-team@engineering-agents --scope project
+```
+
+This records the marketplace and plugin in the repository's committed
+`.claude/settings.json`. Teammates are prompted to install it when they trust the folder.
+
+### Project-specific knowledge
+
+The team reads each repository's own `CLAUDE.md` and `.claude/rules/`. Put
+the stack, commands and conventions of that project there; the team's
+generic standards stay in this repo.
+
+## Permissions and safety
+
+The Technical Lead works autonomously on ordinary engineering and stops for
+explicit approval before destructive operations, irreversible database
+changes, production deployments and infrastructure changes, out-of-scope
+architectural changes, outward-facing actions and security-sensitive changes
+(full list: `autonomy-and-approvals.md` in the standards skill).
+
+Those are instructions. **Enforcement comes from your Claude Code permission
+settings,** and the plugin cannot change them: Claude Code ignores
+`permissionMode`, `hooks` and `mcpServers` in plugin agents. Nothing here
+enables unrestricted permissions. If you want an enforced boundary, add rules
+like these to `~/.claude/settings.json` (adapt to your tools):
+
+```json
+{
+  "permissions": {
+    "ask": [
+      "Bash(git push *)",
+      "Bash(git reset --hard *)",
+      "Bash(terraform apply *)",
+      "Bash(kubectl apply *)",
+      "Bash(kubectl delete *)"
+    ],
+    "deny": [
+      "Bash(git push --force *)",
+      "Bash(rm -rf /*)"
+    ]
+  }
+}
+```
+
+## Repository layout
+
+```
+.claude-plugin/marketplace.json     marketplace catalog
+plugins/engineering-team/           the plugin
+  .claude-plugin/plugin.json        name and version
+  agents/technical-lead.md
+  skills/engineering-standards/     standards + templates (single source of truth)
+  skills/feature-development/
+  skills/bug-investigation/
+  skills/project-audit/
+scripts/install.ps1, install.sh     install / update / status / uninstall
+docs/architecture.md                design and trade-offs
+docs/decisions/                     ADRs for this repository
+CONTRIBUTING.md                     adding agents and skills, releasing
+CHANGELOG.md
+```
+
+## Validation
+
+```bash
+claude plugin validate . --strict
+```
+```bash
+claude plugin validate ./plugins/engineering-team --strict
+```

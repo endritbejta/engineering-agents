@@ -1,0 +1,13 @@
+{
+  "name": "engineering-team",
+  "displayName": "Engineering Team",
+  "version": "0.1.0",
+  "description": "A Technical Lead agent that orchestrates engineering work, plus shared engineering standards and workflows that every agent in the team follows.",
+  "author": {
+    "name": "Endrit Bejta",
+    "url": "https://github.com/endritbejta"
+  },
+  "repository": "https://github.com/endritbejta/engineering-agents",
+  "license": "UNLICENSED",
+  "keywords": ["engineering", "technical-lead", "orchestration", "standards", "workflows"]
+}
