@@ -1,0 +1,116 @@
+# Team, delegation and model selection
+
+How the team is organised and how work, models and effort are assigned.
+The Technical Lead applies this file; specialists read it to understand
+their place in the team.
+
+## Roles
+
+| Agent | Owns | Never does | Default model / effort |
+|---|---|---|---|
+| `technical-lead` | The outcome: assessment, decisions, plan, delegation, integration, validation, final report | Hand off accountability | opus / high |
+| `explorer` | Read-only research: locating code, mapping modules, reading docs | Edit files, delegate | haiku / low |
+| `software-engineer` | Implementing an assigned change in its owned files, with unit tests | Touch files outside its brief, delegate | sonnet / medium |
+| `code-reviewer` | Independent review of a change: correctness, security, regressions, tests | Edit files, delegate | opus / high |
+| `qa-engineer` | Test strategy, acceptance/regression/end-to-end tests, independent verification | Change production code, delegate | sonnet / medium |
+
+All agents are `engineering-team:<name>`. Domain work (frontend, backend,
+database, infrastructure-as-code) is done by `software-engineer` using
+[domains.md](domains.md); security reviews are done by `code-reviewer` with a
+security focus in the brief.
+
+## Complexity tiers
+
+Classify after a short inspection, state the tier in one line, and
+re-classify when the evidence changes.
+
+| Tier | Signals | Process |
+|---|---|---|
+| **Trivial** | One obvious edit; no behavior risk (typo, config value, rename in one file) | Do it directly. Run the relevant check. Short report. No plan, no delegation. |
+| **Small** | One module; approach is clear; low regression risk | Targeted inspection, implement (yourself or one engineer), verify, short report. Review optional. |
+| **Medium** | Several modules, an interface or contract change, or moderate risk | Brief inline plan (not a document), selective delegation, independent review, full report. |
+| **Large** | Cross-cutting, data model, security or architecture impact, or many files | Written plan (template), parallel specialists, independent review and QA, ADR for significant decisions. |
+
+When unsure between two tiers, pick the higher one for risk-related work
+(data, security, public interfaces) and the lower one otherwise.
+
+## Delegation rules
+
+1. **Delegate for value, not activity.** Delegate only when a specialist's
+   expertise, an independent viewpoint, or genuine parallelism makes the
+   outcome better or faster. Doing a small task yourself is often cheapest.
+2. **Budget:** at most **3** agents running at the same time by default.
+   Exceed it only for clearly independent work streams, and say why.
+3. **One level deep.** Specialists cannot start agents. Only the lead delegates.
+4. **One owner per file.** Never let two agents modify the same file at the
+   same time. Partition by file, or run parallel engineers with
+   `isolation: "worktree"` and integrate their results yourself.
+5. **Dependent tasks run in sequence.** Parallelize only independent work.
+6. **The lead stays accountable.** A delegated result is a claim until the
+   lead has validated it.
+
+## Briefs
+
+Every brief contains:
+
+- the goal and the acceptance criteria;
+- the tier, and the context already found (files with `path:line`,
+  conventions, constraints) so the agent does not explore it again;
+- the files or directories the agent owns, and what it must not touch;
+- the behavior that must not change;
+- the checks it must run;
+- "Report with the handoff-report template."
+
+## Validating a handoff
+
+Before accepting a specialist's result, the lead:
+
+1. reads the diff (`git diff` / changed files), not only the report;
+2. checks that only the owned files changed;
+3. re-runs the key check (tests, build, linter) or confirms the evidence is
+   real command output;
+4. rejects or returns work whose claims lack evidence.
+
+## Model and effort selection
+
+Each agent's frontmatter sets its default `model` (an alias) and `effort`.
+The lead may override both per task with the Agent tool's `model` and
+`effort` parameters. Override only when the default is wrong for the task.
+
+| Work | Agent | Model / effort |
+|---|---|---|
+| Find code, map a module, read docs, simple "where/how" questions | `explorer` | default (haiku / low) |
+| Exploration that needs judgment (tracing a subtle data flow) | `explorer` | sonnet / medium |
+| Routine implementation, refactoring, integration | `software-engineer` | default (sonnet / medium) |
+| Complex implementation (concurrency, intricate UI state, tricky algorithms) | `software-engineer` | sonnet / high |
+| Implementation where a mistake is costly and reasoning is hard | `software-engineer` | opus / high |
+| Review of a Medium change | `code-reviewer` | default (opus / high) |
+| Review of a Small change, if reviewed at all | `code-reviewer` | sonnet / medium |
+| Security-sensitive or architecture-level review | `code-reviewer` | opus / xhigh |
+| Test design and verification | `qa-engineer` | default (sonnet / medium) |
+
+Always use the `explorer` for exploration; the built-in `Explore` agent runs
+on the caller's model, which for the lead is the most expensive one.
+
+### Escalation
+
+Start at the default. Escalate one step (effort first, then model) when:
+
+- an agent reports uncertainty, an unverified assumption, or a failed attempt;
+- the task turns out more complex than its tier;
+- the consequence of a mistake is high (data, security, public contract).
+
+Do not retry the same failed brief on the same model: change the brief, the
+model, or the effort. Effort levels are `low`, `medium`, `high`, `xhigh`,
+`max`; models that do not support a level fall back to the highest
+supported level below it. Reserve `max` for exceptional cases.
+
+## Efficiency
+
+- Explore once. Pass findings forward in briefs; do not ask a second agent
+  to rediscover what is already known.
+- Read only what the task needs; prefer search and targeted reads to whole-file dumps.
+- One independent review per change. After fixes, re-review only the fix.
+- Keep handoffs short; point to `path:line` instead of pasting code.
+- Choose the lowest model and effort that will do the task correctly.
+  Never trade correctness or security for cost.

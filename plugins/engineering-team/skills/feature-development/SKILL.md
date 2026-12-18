@@ -1,57 +1,57 @@
 ---
 name: feature-development
-description: End-to-end workflow for building a new feature or substantial change - understand, plan, implement, verify, review, report. Use when asked to build, add or change functionality that spans more than a trivial edit.
+description: Procedure for building a new feature or substantial change - understand, plan, implement, verify, review, report - scaled to the task's complexity tier. Use when asked to build, add or change functionality beyond a trivial edit.
 argument-hint: "<feature description>"
 ---
 
-# Feature development workflow
+# Feature development
 
 Feature request: $ARGUMENTS
 
-Follow the engineering-standards skill throughout. Scale the process to the
-size of the change: a small, well-understood edit can go straight from step 1
-to step 4; anything touching several modules, a public interface, data or
-security follows every step.
+Follow the engineering-standards skill; roles, tiers and delegation rules
+are in its team.md. Steps marked with a tier apply from that tier upwards.
 
 ## 1. Understand
 
-- Restate the requirement and acceptance criteria. If a criterion is missing
-  and cannot be reasonably inferred, ask once, concisely.
-- Inspect the repository: affected modules, existing patterns and reusable
-  code, tests, and how frontend, backend, data and infrastructure connect for
-  this feature. Use parallel read-only exploration for independent areas.
+- Restate the goal and acceptance criteria. If a criterion is missing and
+  cannot be reasonably inferred, ask once, concisely.
+- Inspect the affected code, reusable implementations, tests, and how the
+  feature crosses frontend, backend, data and infrastructure. For broad or
+  multi-area exploration, brief `explorer` agents in parallel.
+- Evaluate the requested approach (principles.md) and classify the tier.
 
-## 2. Plan (substantial changes)
+## 2. Plan
 
-- Write a plan with the implementation-plan template from engineering-standards.
-- Split work into tasks with clear owners and non-overlapping file sets.
-- Identify risks, regressions and anything that needs approval.
-- Present the plan. Proceed without waiting unless it contains an action that
-  needs approval or a major decision the user has not agreed to.
+- **Small:** a one-line approach is enough.
+- **Medium:** a short inline plan: tasks, owners, files, risks.
+- **Large:** the implementation-plan template, with tasks partitioned by
+  file ownership and an ADR for significant decisions.
 
-## 3. Test first where practical
+In every case list the behavior that must not change (testing.md).
+Proceed without waiting unless the plan contains an action that needs
+approval or a major decision the user has not agreed to.
 
-Add or identify tests that express the acceptance criteria before or alongside
-the implementation.
+## 3. Implement
 
-## 4. Implement
+- Do Small work yourself or with one `software-engineer`.
+- **Medium/Large:** brief `software-engineer` agents per team.md; parallel
+  engineers get disjoint files or worktree isolation. Tests that express the
+  acceptance criteria are written alongside the code.
 
-- Make the minimal change that meets the criteria, following repository conventions.
-- When delegating, give each agent: the goal, the exact files it owns, the
-  conventions to follow, the checks to run, and the report format. Agents
-  working in parallel on code use separate files or isolated worktrees.
+## 4. Verify
 
-## 5. Verify
+Run the tests for the changed area and its dependents, plus linters, type
+checks and build. Check the diff for out-of-scope changes.
+**Large:** brief a `qa-engineer` for acceptance and regression tests and
+independent verification.
 
-Run the repository's tests, linters, type checks and build for the affected
-areas. Record commands and results. Fix failures; never weaken tests to pass.
+## 5. Review
 
-## 6. Review
+**Small:** self-review the diff. **Medium/Large:** one independent
+`code-reviewer` review (security focus where security-baseline.md calls for
+it). Fix blocking findings, re-verify, and re-review only the fixes.
 
-Have the change reviewed independently of whoever wrote it: the Code Reviewer
-agent when installed, otherwise a fresh read-only subagent with the review
-checklist from code-quality.md. Address blocking findings, re-verify.
+## 6. Report
 
-## 7. Report
-
-Report with the completion-report template, with evidence for every claim.
+Check the definition of done, then report with the completion-report
+template, scaled to the tier.

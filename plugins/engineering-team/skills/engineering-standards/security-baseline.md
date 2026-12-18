@@ -1,8 +1,8 @@
 # Security baseline
 
-Apply on every change. Escalate to a dedicated security review (the Security
-Engineer agent, when installed) for authentication, authorization, cryptography,
-payment, personal data handling, or anything internet-facing that is new.
+Apply on every change. Changes touching authentication, authorization,
+cryptography, payments, personal data, or new internet-facing surface get a
+security-focused review (`code-reviewer` with a security brief, see team.md).
 
 ## Input and output
 

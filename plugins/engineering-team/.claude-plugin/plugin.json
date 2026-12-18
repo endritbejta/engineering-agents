@@ -1,8 +1,8 @@
 {
   "name": "engineering-team",
   "displayName": "Engineering Team",
-  "version": "0.1.0",
-  "description": "A Technical Lead agent that orchestrates engineering work, plus shared engineering standards and workflows that every agent in the team follows.",
+  "version": "0.2.0",
+  "description": "A coordinated AI engineering team: a Technical Lead that orchestrates explorer, software-engineer, code-reviewer and qa-engineer specialists, with shared engineering standards and workflows.",
   "author": {
     "name": "Endrit Bejta",
     "url": "https://github.com/endritbejta"

@@ -1,5 +1,8 @@
 # Completion report: <task>
 
+Technical Lead -> user. Lead with the outcome. Scale to the tier: a Trivial
+or Small task needs only Outcome, Changes and Verification in a few lines.
+
 ## Outcome
 Done | Partially done | Blocked - one sentence on the result.
 
@@ -17,11 +20,11 @@ Only list checks that were actually run. State plainly what was not verified and
 - [x] criterion - evidence
 - [ ] criterion - why not met
 
-## Decisions made
+## Decisions
 Significant choices and their reasons (link ADRs).
 
-## Risks, follow-ups and technical debt
-Open issues, things noticed outside scope, debt introduced or found.
+## Risks, limitations and follow-ups
+Open issues, known limitations, things noticed outside scope, technical debt.
 
 ## Needs your action
 Approvals required, or "Nothing".

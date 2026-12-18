@@ -1,0 +1,95 @@
+# How the team works
+
+A one-page overview. The authoritative rules are in the
+`engineering-standards` skill (`plugins/engineering-team/skills/engineering-standards/`),
+mainly `team.md`; this page summarises them.
+
+## The team
+
+| Agent | Role | Edits files? | Delegates? | Default model / effort |
+|---|---|---|---|---|
+| `technical-lead` | Engineering manager + architect. Owns the outcome. | Yes | Yes (only agent that does) | opus / high |
+| `explorer` | Read-only research and code mapping | No | No | haiku / low (max 40 turns) |
+| `software-engineer` | Implements assigned changes, any stack, with unit tests | Yes, only owned files | No | sonnet / medium |
+| `code-reviewer` | Independent review; security focus on request | No | No | opus / high |
+| `qa-engineer` | Test strategy, acceptance/regression tests, verification | Test files only | No | sonnet / medium |
+
+Deliberately **not** separate agents: frontend, backend, database, DevOps,
+security and architect. Domain knowledge lives in the shared domain
+checklists, and two `software-engineer` instances can work in parallel on
+frontend and backend files. Reasons: [ADR-0004](decisions/0004-team-roster.md).
+
+## How a request flows
+
+```
+user ──► technical-lead
+           1. inspect repo (itself, or explorer agents)
+           2. classify: Trivial | Small | Medium | Large
+           3. evaluate the requested approach, decide
+           4. implement ─ itself (Trivial/Small)
+                        └ software-engineer(s), ≤3 in parallel, disjoint files
+           5. verify: tests, lint, build, diff scope   (+ qa-engineer for Large)
+           6. review: self (Small) / code-reviewer (Medium, Large)
+           7. validate every handoff, then report with evidence
+```
+
+| Tier | Plan | Delegation | Review |
+|---|---|---|---|
+| Trivial | none | none | check run |
+| Small | one line | optional, one engineer | self-review of diff |
+| Medium | short inline | selective | independent |
+| Large | written template + ADRs | parallel specialists | independent + QA |
+
+Specialists report back with a short **handoff report** (status, files,
+decisions, checks run, remaining issues, risks). The lead checks the diff
+and re-runs key checks before accepting anything, and finishes with a
+**completion report** scaled to the tier.
+
+## Models and effort
+
+Three layers, each with one job:
+
+| Layer | Where | Use it to |
+|---|---|---|
+| **Agent defaults** | `model:` / `effort:` in each `agents/*.md` | Set what a role normally needs |
+| **Per-task choice** | The lead passes `model` / `effort` on the Agent call, using the routing table in `team.md` | Escalate hard tasks, de-escalate easy ones |
+| **Profiles** | `profiles/*.env`, loaded by `scripts/team.sh` / `team.ps1` | Shift the whole team for one launch |
+
+Main session: `--model` and `--effort` override the lead's own model and
+effort, for example `scripts/team.sh --model sonnet --effort high`.
+
+Precedence, as documented by Claude Code and confirmed by tests here:
+
+- **Model of a subagent:** Agent-call `model` > agent `model:` >
+  `CLAUDE_CODE_SUBAGENT_MODEL` > caller's model. Setting
+  `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` makes the environment variable win.
+- **Effort of a subagent:** `CLAUDE_CODE_EFFORT_LEVEL` > Agent-call `effort`
+  > agent `effort:` > session effort.
+- **What a tier alias means** (`opus`, `sonnet`, `haiku`): the
+  `ANTHROPIC_DEFAULT_*_MODEL` environment variables. Profiles set these.
+
+Limitations:
+
+- Profiles shift tiers, not individual agents. To change one role's default,
+  edit its `model:` line.
+- Profiles must be environment variables. `env` in `settings.json` or
+  `--settings` does not change the model behind an agent's alias (tested,
+  Claude Code 2.1.352). That is why there is a launcher.
+- Effort levels depend on the model; an unsupported level falls back to the
+  highest supported one below it. Effort is not visible in Claude Code's
+  output, so effort settings are checked by validation, not observed.
+- On Bedrock/Vertex/Foundry aliases map to that provider's models; adjust
+  the model IDs in profiles.
+- A managed `availableModels` allowlist overrides all of the above.
+
+## Where things live
+
+```
+plugins/engineering-team/agents/          the five agents (role only)
+plugins/engineering-team/skills/
+  engineering-standards/                  rules, team.md, templates
+  feature-development/ bug-investigation/ project-audit/   procedures
+profiles/                                 model profiles (.env)
+scripts/install.*                         install / update / status / uninstall
+scripts/team.*                            launch the team, optionally with a profile
+```

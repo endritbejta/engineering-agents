@@ -19,7 +19,8 @@ if they are side-effect free.
   services, deployment model (from code, CI config and infrastructure files).
 - Conventions: structure, naming, error handling, testing style, documentation.
 
-Explore independent areas in parallel with read-only agents.
+Explore independent areas in parallel with `explorer` agents (at most three
+at a time, per team.md), giving each a distinct area so nothing is explored twice.
 
 ## 2. Assess
 
@@ -29,6 +30,7 @@ Explore independent areas in parallel with read-only agents.
 | Code quality | Complexity hotspots, dead code, duplication, inconsistent error handling |
 | Tests | What exists, what runs in CI, untested critical paths, flaky or skipped tests |
 | Security | The security-baseline checklist; committed secrets; vulnerable dependencies |
+| Domains | The domains.md checklists that apply: API consistency, data integrity, accessibility, infrastructure |
 | Dependencies | Outdated or abandoned packages, unused dependencies, licence concerns |
 | Operations | Build reproducibility, CI health, logging, monitoring, configuration handling |
 | Documentation | Setup instructions, architecture notes, decision records |

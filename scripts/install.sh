@@ -107,6 +107,6 @@ case "$action" in
     show_status || fail "$PLUGIN_ID is not installed and enabled after $action."
     echo
     echo "Done. Restart Claude Code (or run /reload-plugins) to load the changes."
-    echo "Start a session led by the Technical Lead with: claude --agent $PLUGIN:technical-lead"
+    echo "Start a session led by the Technical Lead with: claude --agent $PLUGIN:technical-lead (or scripts/team.sh --profile <name>)"
     ;;
 esac

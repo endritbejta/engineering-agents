@@ -30,6 +30,14 @@
 - **Reversibility.** Prefer changes that are easy to roll back: feature flags,
   additive migrations, backwards-compatible interfaces.
 
+## Evaluating a proposed solution
+
+A requested implementation is a proposal, not a specification. Before
+building it, check that it is technically sound and fits the codebase. If a
+simpler or more maintainable approach exists, say so with the trade-off and
+recommend one. Then proceed with the agreed approach within scope; do not
+re-litigate a decision the user has made with the trade-off in view.
+
 ## Trade-offs
 
 When choosing between approaches, state the options considered and judge them
