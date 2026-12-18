@@ -6,16 +6,21 @@ machine and use it in any repository, whatever the stack.
 
 The `engineering-team` plugin provides:
 
-| Component | Name | What it does |
-|---|---|---|
-| Agent | `engineering-team:technical-lead` | Senior lead and orchestrator: inspects the repo, decides the approach, plans, delegates, verifies, reports with evidence |
-| Skill | `/engineering-team:engineering-standards` | The shared rulebook: principles, code quality, security baseline, autonomy and approval rules, templates |
-| Skill | `/engineering-team:feature-development` | Understand, plan, implement, verify, review, report |
-| Skill | `/engineering-team:bug-investigation` | Reproduce, isolate root cause, fix with regression test, verify |
-| Skill | `/engineering-team:project-audit` | Read-only health audit with prioritized findings |
+| Component | Name | What it does | Default model / effort |
+|---|---|---|---|
+| Agent | `technical-lead` | Engineering manager + architect: inspects, classifies, decides, delegates, validates, reports with evidence | opus / high |
+| Agent | `explorer` | Read-only code and docs research | haiku / low |
+| Agent | `software-engineer` | Implements assigned changes in any stack, with tests | sonnet / medium |
+| Agent | `code-reviewer` | Independent read-only review, security focus on request | opus / high |
+| Agent | `qa-engineer` | Test strategy, acceptance/regression tests, verification | sonnet / medium |
+| Skill | `engineering-standards` | The shared rulebook: principles, quality, testing, security, domains, git, team and delegation rules, approvals, definition of done, templates | - |
+| Skill | `feature-development`, `bug-investigation`, `project-audit` | Procedures, scaled to task complexity | - |
 
-Why it is built this way: [docs/architecture.md](docs/architecture.md).
-How to extend it: [CONTRIBUTING.md](CONTRIBUTING.md).
+All names are prefixed `engineering-team:` (e.g. `/engineering-team:project-audit`).
+
+- **How the team works** (one page): [docs/team.md](docs/team.md)
+- Why it is built this way: [docs/architecture.md](docs/architecture.md) and [docs/decisions/](docs/decisions/)
+- How to extend it: [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## Requirements
 
@@ -91,6 +96,24 @@ Start a session led by the Technical Lead (recommended for real work):
 claude --agent engineering-team:technical-lead
 ```
 
+### Choosing models and effort
+
+Each agent has a default model and effort (table above), and the Technical
+Lead raises or lowers them per task. To change them for a whole session, use
+the launcher in your clone. It starts the lead, optionally loads a model
+profile, and passes every other argument to `claude`:
+
+| Goal | macOS / Linux | Windows (PowerShell) |
+|---|---|---|
+| Defaults | `scripts/team.sh` | `.\scripts\team.ps1` |
+| Cheaper: Opus roles run on Sonnet | `scripts/team.sh --profile economy` | `.\scripts\team.ps1 -ModelProfile economy` |
+| Stronger: every role up one tier | `scripts/team.sh --profile max-quality` | `.\scripts\team.ps1 -ModelProfile max-quality` |
+| Override only the lead's own model/effort | `scripts/team.sh --model sonnet --effort xhigh` | `.\scripts\team.ps1 --model sonnet --effort xhigh` |
+
+Write your own profile as a `.env` file; see [profiles/README.md](profiles/README.md).
+Inside a session, `/model` and `/effort` change the lead's model and effort.
+Details and limitations: [docs/team.md](docs/team.md#models-and-effort).
+
 Or work in a normal session: Claude delegates non-trivial engineering
 requests to the Technical Lead automatically, and you can ask for it by name
 ("use the technical-lead agent to ..."). Run workflows directly:
@@ -159,14 +182,19 @@ like these to `~/.claude/settings.json` (adapt to your tools):
 .claude-plugin/marketplace.json     marketplace catalog
 plugins/engineering-team/           the plugin
   .claude-plugin/plugin.json        name and version
-  agents/technical-lead.md
-  skills/engineering-standards/     standards + templates (single source of truth)
+  agents/                           technical-lead, explorer, software-engineer,
+                                    code-reviewer, qa-engineer
+  skills/engineering-standards/     rules, team.md, templates (single source of truth)
   skills/feature-development/
   skills/bug-investigation/
   skills/project-audit/
+profiles/                           model profiles (.env) for the launcher
 scripts/install.ps1, install.sh     install / update / status / uninstall
+scripts/team.ps1, team.sh           launch the team, optionally with a profile
+docs/team.md                        how the team works (start here)
 docs/architecture.md                design and trade-offs
 docs/decisions/                     ADRs for this repository
+.github/workflows/validate.yml      CI: validates manifests on every push
 CONTRIBUTING.md                     adding agents and skills, releasing
 CHANGELOG.md
 ```

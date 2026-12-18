@@ -9,9 +9,15 @@
   through unrelated concerns, but do not split code just to hit a line count.
 - Comments explain *why*, not *what*. Remove commented-out code.
 - No dead code, unused parameters, unused dependencies or leftover debug output.
+
+## Dependencies
+
 - Prefer the standard library and existing dependencies. Add a new dependency
   only when it clearly beats writing and owning the code, and check its
-  maintenance, licence and security record first.
+  maintenance, licence, size and security record first.
+- Use the repository's package manager and keep the lockfile in the change.
+- Upgrade dependencies in their own change, reading the changelog for
+  breaking changes; never mix a major upgrade into feature work.
 
 ## Error handling
 
@@ -23,17 +29,12 @@
   secrets or personal data.
 - Validate input at trust boundaries; inside the boundary, trust typed data.
 
-## Testing
+## Logging and observability
 
-- Every behavior change comes with a test that fails without the change,
-  unless the repository has no test setup for that area. Then say so in the
-  report.
-- Bug fixes start with a test that reproduces the bug.
-- Test behavior through public interfaces, not implementation details.
-- Follow the repository's test layout, framework and naming.
-- Run the relevant tests, and the linters and type checkers the repository
-  uses, before reporting completion. Never skip, delete or weaken a test to
-  get a green result.
+- Use the repository's logger and log levels. Log what an operator needs to
+  diagnose a failure, with context, and never secrets or personal data.
+
+Testing and regression prevention: see [testing.md](testing.md).
 
 ## Reviewing code
 
@@ -49,10 +50,3 @@ Review in this order and report findings ranked by severity:
 Each finding states the location, the problem, a concrete failing scenario,
 and a suggested fix. Separate blocking issues from suggestions. Do not pad a
 review with style nits the formatter would catch.
-
-## Commits
-
-- One logical change per commit, with a message that explains why.
-- Never commit secrets, credentials, generated artifacts or local config that
-  the repository ignores.
-- Follow the repository's branch and commit message conventions.

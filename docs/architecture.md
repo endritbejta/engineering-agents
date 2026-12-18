@@ -6,7 +6,9 @@ recorded as ADRs in [decisions/](decisions/).
 
 Claude Code facts below were checked against the official documentation
 (code.claude.com/docs: sub-agents, plugins, plugin marketplaces, skills,
-memory, agent teams) and against Claude Code 2.1.352 on 2026-12-18.
+memory, agent teams, model configuration, settings) and against Claude Code
+2.1.352 on 2026-12-18. Section 1 assesses the original v0.1 proposal; the
+v0.2 review is in [proposals/0.2-team-review.md](proposals/0.2-team-review.md).
 
 ## 1. Assessment of the original proposal
 
@@ -23,7 +25,7 @@ Code, though.
 | `workflows/` as plain Markdown | Same problem; and workflows are procedures that users want to trigger. | Each workflow is a skill: `/engineering-team:feature-development` etc. Claude also loads them automatically when the request matches. |
 | `templates/` at the root | Same distribution problem. | Templates live with the standards skill and are referenced by relative path. |
 | Single `install.ps1` | Windows-only, and would reimplement what the CLI already does. | `install.ps1` and `install.sh` as thin wrappers over the CLI with identical behavior (`install`, `update`, `status`, `uninstall`). |
-| "Agent teams" for coordination | Agent teams are experimental, off by default, and have no nesting or session resumption. | Subagents. The Technical Lead delegates through the stable `Agent` tool; nested delegation is supported. |
+| "Agent teams" for coordination | Agent teams are experimental, off by default, and have no nesting or session resumption. | Subagents. The Technical Lead delegates through the stable `Agent` tool; specialists report back to it (one level of delegation). |
 
 ## 2. Recommended architecture
 
@@ -33,20 +35,27 @@ engineering-agents/                       # Git repo = plugin marketplace
 ├── plugins/
 │   └── engineering-team/                 # the plugin (versioned unit)
 │       ├── .claude-plugin/plugin.json    # name, version, metadata
-│       ├── agents/
-│       │   └── technical-lead.md         # orchestrator subagent
+│       ├── agents/                       # roles only (ADR-0004)
+│       │   ├── technical-lead.md         #   orchestrator
+│       │   ├── explorer.md               #   read-only research
+│       │   ├── software-engineer.md      #   implementation
+│       │   ├── code-reviewer.md          #   read-only review
+│       │   └── qa-engineer.md            #   tests and verification
 │       └── skills/
 │           ├── engineering-standards/    # single source of truth for rules
-│           │   ├── SKILL.md              #   precedence + rules in brief + index
-│           │   ├── principles.md
-│           │   ├── code-quality.md
-│           │   ├── security-baseline.md
+│           │   ├── SKILL.md              #   precedence, rules, definition of done, index
+│           │   ├── principles.md, code-quality.md, testing.md,
+│           │   ├── security-baseline.md, domains.md, git-and-delivery.md,
+│           │   ├── team.md               #   roles, tiers, delegation, model routing
 │           │   ├── autonomy-and-approvals.md
-│           │   └── templates/            #   plan, ADR, completion report
+│           │   └── templates/            #   plan, ADR, handoff, completion report
 │           ├── feature-development/SKILL.md
 │           ├── bug-investigation/SKILL.md
 │           └── project-audit/SKILL.md
+├── profiles/*.env                        # model profiles (ADR-0005)
 ├── scripts/install.ps1 | install.sh      # wrappers over `claude plugin`
+├── scripts/team.ps1 | team.sh            # launcher: lead + optional profile
+├── docs/team.md                          # one-page team overview
 ├── docs/architecture.md                  # this file
 ├── docs/decisions/                       # ADRs for this repository
 ├── CONTRIBUTING.md                       # conventions for adding agents/skills
@@ -60,7 +69,8 @@ engineering-agents/                       # Git repo = plugin marketplace
 |---|---|---|---|
 | Standards | `engineering-standards` skill | How the team works: principles, quality, security, approval boundary, templates | Procedures, role behavior |
 | Workflows | Workflow skills | Step-by-step procedures for recurring kinds of work | Rules (they reference the standards) |
-| Agents | `agents/*.md` | A role: responsibilities, judgment, tool access | Rules or procedures (they load skills) |
+| Agents | `agents/*.md` | A role: responsibilities, judgment, tool access, default model/effort | Rules or procedures (they load skills) |
+| Model profiles | `profiles/*.env` + launcher | Which model each tier alias means, per launch | Roles |
 | Project knowledge | The target repo's own `CLAUDE.md` / `.claude/rules/` | Stack, commands, conventions of that repo | Anything generic |
 | Enforcement | User's Claude Code permission settings | The hard boundary on what may run | - |
 
@@ -76,7 +86,9 @@ Two supported modes:
    `claude --agent engineering-team:technical-lead`. The lead talks to the
    user directly, and its delegations are first-level subagents.
 2. **As a subagent**: the default Claude session delegates to it
-   automatically for non-trivial engineering requests, based on its description.
+   automatically for non-trivial engineering requests, based on its
+   description. It can delegate further only where nested subagents are
+   allowed (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` > 1); otherwise it works alone.
 
 In subagent mode the `skills:` frontmatter preloads `engineering-standards`.
 In main-session mode preloading does not apply, so the agent's prompt tells
@@ -88,11 +100,18 @@ it to load the skill with the Skill tool first. Both modes were tested.
   do not talk to each other directly; the lead is the hub. That keeps
   responsibility and context clear and avoids conflicting instructions.
 - Every brief carries the goal, context already found, owned files, limits,
-  checks to run, and the completion-report format.
+  checks to run, and the handoff-report format.
+- Only the lead delegates: specialists have `Agent` removed from their tools,
+  so nesting is one level and enforced by configuration. Default budget:
+  three concurrent agents.
+- Work is scaled by complexity tier (Trivial, Small, Medium, Large); simple
+  tasks get no plan and no delegation. Rules: `team.md`; overview: [team.md](team.md).
 - Parallel implementers never share files: the lead partitions by file
   ownership or gives each an isolated worktree and integrates.
-- Until specialists exist, the lead uses the built-in `Explore`, `Plan` and
-  `general-purpose` agents.
+- Exploration goes to the `explorer` agent (Haiku), never the built-in
+  `Explore`, which would run on the lead's model.
+- Model and effort: agent defaults, per-call overrides by the lead, and
+  launch profiles (ADR-0005).
 
 ### Shared knowledge
 
@@ -149,11 +168,11 @@ it to load the skill with the Skill tool first. Both modes were tested.
 
 - Instruction-level approval rules are not enforcement. Only the user's
   permission settings enforce; the README shows how.
-- The lead's `model: opus` favors judgment over cost. Specialists doing
-  narrow work should use cheaper models.
+- Models are chosen per role and per task; profiles shift whole tiers only,
+  and must be environment variables (ADR-0005).
 - Plugin skills are namespaced (`/engineering-team:feature-development`),
   which is longer to type but avoids collisions with project skills.
 - The team's output quality depends on the target repository having
   discoverable conventions; for repos without them, run `project-audit` first.
-- `install.ps1` has been reviewed but not executed in this environment;
-  `install.sh` was exercised end to end. See the README validation section.
+- The PowerShell scripts (`install.ps1`, `team.ps1`) have been reviewed but
+  not executed; the bash equivalents were exercised end to end.

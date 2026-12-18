@@ -1,6 +1,6 @@
 ---
 name: engineering-standards
-description: The shared engineering standards every agent on the engineering team follows - principles, code quality, security baseline, autonomy and approval rules, and evidence requirements. Load before planning, writing, reviewing or approving code in any repository.
+description: The shared engineering standards every agent on the engineering team follows - principles, code quality, testing and regression prevention, security baseline, domain checklists, git practice, team and delegation rules, autonomy and approval rules, definition of done, and report templates. Load before planning, writing, reviewing or approving code in any repository.
 user-invocable: true
 ---
 
@@ -13,7 +13,8 @@ and the disagreement is a bug to fix.
 
 They are deliberately stack-agnostic. **The repository you are working in
 decides the stack, the conventions and the tooling.** Inspect it and adapt.
-Never import assumptions from another project or framework.
+Never import assumptions from another project or framework, and never
+introduce a pattern or technology just to satisfy a guideline.
 
 ## Precedence
 
@@ -48,24 +49,42 @@ repository and mention the conflict in your report if it matters.
 8. **Stay inside the approval boundary.** Ordinary engineering is autonomous;
    the actions listed in the autonomy rules always need explicit user approval.
 
+## Definition of done
+
+A task is done only when all of these hold. Code written is not work completed.
+
+- The acceptance criteria are met, each with evidence.
+- The relevant tests, linters, type checks and build have been run, and the
+  results are reported.
+- The change has been reviewed: independently for Medium and Large tasks,
+  by self-review of the diff for Trivial and Small ones.
+- No known critical regression remains; the diff contains nothing outside scope.
+- Documentation the change made wrong has been updated.
+- Remaining limitations, risks and unverified points are stated explicitly.
+
+Anything less is reported as partial or blocked, with the reason.
+
 ## Detailed standards
 
 Read the file that matches what you are doing. Each is short.
 
 | File | Read when |
 |---|---|
-| [principles.md](principles.md) | Designing, planning or choosing between approaches |
-| [code-quality.md](code-quality.md) | Writing, changing or reviewing code and tests |
+| [principles.md](principles.md) | Designing, planning, evaluating a proposed solution, choosing between approaches |
+| [code-quality.md](code-quality.md) | Writing, changing or reviewing code; adding dependencies |
+| [testing.md](testing.md) | Before and after any behavior change (regression prevention) |
 | [security-baseline.md](security-baseline.md) | Any change touching input, auth, data, secrets, dependencies, infrastructure |
+| [domains.md](domains.md) | APIs, databases, frontend/accessibility, infrastructure, performance |
+| [git-and-delivery.md](git-and-delivery.md) | Branching, committing, PRs, documentation updates |
+| [team.md](team.md) | Roles, complexity tiers, delegation, briefs, model and effort selection |
 | [autonomy-and-approvals.md](autonomy-and-approvals.md) | Before any destructive, irreversible, production or out-of-scope action |
 
-## Shared templates
-
-Use these templates for written artifacts so output is consistent across agents:
-
-- [templates/implementation-plan.md](templates/implementation-plan.md) - plan for a substantial change
-- [templates/decision-record.md](templates/decision-record.md) - an architecture decision record (ADR)
-- [templates/completion-report.md](templates/completion-report.md) - the report at the end of a task
+## Templates
 
 Fill only the sections that carry information; delete empty ones rather than
 writing "N/A".
+
+- [templates/implementation-plan.md](templates/implementation-plan.md) - plan for a Large change
+- [templates/decision-record.md](templates/decision-record.md) - an architecture decision record (ADR)
+- [templates/handoff-report.md](templates/handoff-report.md) - specialist report to the Technical Lead
+- [templates/completion-report.md](templates/completion-report.md) - final report to the user

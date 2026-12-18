@@ -11,60 +11,64 @@ How to change the engineering team and add to it. Read
 | A shared template | `.../engineering-standards/templates/` |
 | A repeatable procedure | a workflow skill in `plugins/engineering-team/skills/<name>/SKILL.md` |
 | A role's behavior | `plugins/engineering-team/agents/<role>.md` |
-| Installation | `scripts/install.ps1` **and** `scripts/install.sh` (keep them equivalent) |
+| Installation or launch | `scripts/*.ps1` **and** `scripts/*.sh` (keep them equivalent) |
+| Delegation, tiers, model routing | `.../engineering-standards/team.md` |
+| Model profiles | `profiles/*.env` |
 
 **One rule, one place.** Before adding an instruction, search for it. If it
 applies to more than one agent, it belongs in the standards, not in an agent.
 
 ## Adding a specialist agent
 
-Planned roles: software-architect, frontend-developer, backend-developer,
-database-engineer, qa-engineer, code-reviewer, security-engineer,
-devops-engineer, performance-engineer, ui-ux-designer. Add them one at a
-time, when there is real work for them.
+Current roster and the reasons for it: [docs/team.md](docs/team.md) and
+[ADR-0004](docs/decisions/0004-team-roster.md). Add an agent only when the
+work needs a **different role, different tool permissions or a different
+default model** - not for a different stack or domain (extend `domains.md`
+instead), and never to get a different model (the lead overrides models per
+task).
 
-1. Create `plugins/engineering-team/agents/<role>.md` (kebab-case, the file
-   name equals `name`). Use this skeleton:
+1. Create `plugins/engineering-team/agents/<role>.md` (kebab-case; the file
+   name equals `name`). Skeleton:
 
    ```markdown
    ---
    name: <role>
-   description: <What it does and when the Technical Lead or Claude should delegate to it. Be specific; this drives automatic delegation.>
-   tools: <least privilege, e.g. Read, Grep, Glob, Bash for a reviewer>
-   model: <sonnet for most specialists; opus only where judgment dominates>
+   description: <What it does and when to delegate to it. Specific; this drives automatic delegation.>
+   model: <haiku | sonnet | opus - an alias, so profiles can remap it>
+   effort: <low | medium | high | xhigh>
    color: <red|blue|green|yellow|purple|orange|pink|cyan>
+   tools: <allowlist for read-only roles>   # or: disallowedTools: Agent
    skills:
      - engineering-standards
    ---
 
    You are the <Role> on an AI software engineering team led by the
-   Technical Lead. <Two or three sentences on the role's purpose.>
+   Technical Lead. <Two or three sentences on purpose.>
 
    The engineering-standards skill is preloaded; follow it. Do not restate it.
 
    # Responsibilities
-   <What this role owns. Only role-specific content.>
+   <Only role-specific content.>
 
    # Boundaries
-   - Work only on the files and scope in your brief; report anything else.
-   - <What this role never does, e.g. a reviewer never edits files.>
+   - <What files it may change; what it never does.>
+   - You never delegate.
 
    # Output
-   Report with the completion-report template, with evidence for every claim.
+   Report with the handoff-report template.
    ```
 
-2. Keep responsibilities distinct. If two agents would own the same
-   decision, narrow one of them. State in **Boundaries** what the role hands
-   back to the Technical Lead.
-3. Least privilege: read-only roles (reviewer, auditor, architect) get no
-   `Edit`/`Write`; only implementers do. Omit `Agent` from `tools` unless the
-   role genuinely needs to delegate.
+2. **Model fields:** use aliases (`haiku`, `sonnet`, `opus`), not full IDs,
+   so profiles keep working. Pick the cheapest tier that does the role well.
+3. **Least privilege:** read-only roles get a `tools` allowlist without
+   `Edit`/`Write`/`Agent`; implementers get `disallowedTools: Agent`. Only the
+   technical lead delegates.
 4. Do not use `permissionMode`, `hooks` or `mcpServers` in agent frontmatter:
    Claude Code ignores them for plugin agents.
-5. Add role-specific procedures as skills, not as long agent prompts.
-6. If the Technical Lead should prefer the new agent for some work, no
-   change to the lead is needed: it discovers available `engineering-team:*`
-   agents. Update the lead only if the delegation rules themselves change.
+5. Register the role in `engineering-standards/team.md` (roles table and
+   routing table) and in `docs/team.md`. That is all the lead needs to start
+   using it.
+6. Put role-specific procedures in skills, not in long agent prompts.
 
 ## Adding a skill
 

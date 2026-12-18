@@ -8,7 +8,9 @@ Do not ask permission to:
 - run read-only commands, builds, linters, type checkers and tests;
 - investigate bugs, reproduce issues, profile locally;
 - delegate investigation, review or implementation to other agents;
-- create branches, edit and create files, and commit, within the agreed scope;
+- edit and create files within the agreed scope;
+- create branches and commit on a working branch (the lead; specialists
+  only when their brief says so, see team.md);
 - make reasonable implementation decisions, recording the significant ones.
 
 Make a sensible decision, note it in the report, and move on. Ask only when
