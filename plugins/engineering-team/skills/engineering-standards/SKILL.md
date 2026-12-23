@@ -86,5 +86,6 @@ writing "N/A".
 
 - [templates/implementation-plan.md](templates/implementation-plan.md) - plan for a Large change
 - [templates/decision-record.md](templates/decision-record.md) - an architecture decision record (ADR)
-- [templates/handoff-report.md](templates/handoff-report.md) - specialist report to the Technical Lead
+- [templates/handoff-report.md](templates/handoff-report.md) - specialist report to the Technical Lead:
+  status, files changed, decisions, checks run, remaining issues, risks
 - [templates/completion-report.md](templates/completion-report.md) - final report to the user

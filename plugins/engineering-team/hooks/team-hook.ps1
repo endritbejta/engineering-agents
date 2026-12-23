@@ -50,7 +50,12 @@ try {
     }
 
     function Get-Missing([string]$Text) {
-        return (@('Status', 'Checks run', 'Remaining issues') | Where-Object { $Text.IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -lt 0 }) -join ', '
+        # Looks for the content, not the exact heading.
+        return @(
+            if ($Text -notmatch 'status|result|outcome') { 'Status' }
+            if ($Text -notmatch 'check|tests? run|verif') { 'Checks run' }
+            if ($Text -notmatch 'remaining|issue|unverified|not done|limitation') { 'Remaining issues' }
+        ) -join ', '
     }
 
     $agent = [string](Get-Field $data 'agent_type')

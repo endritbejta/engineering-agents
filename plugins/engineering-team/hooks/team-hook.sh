@@ -63,13 +63,14 @@ case "$event" in
   SubagentStop)
     message=$(field last_assistant_message)
     [ -n "$message" ] || exit 0
-    lacks() { ! printf '%s' "$message" | grep -qi "$1"; }
+    # Looks for the content, not the exact heading.
+    lacks() { ! printf '%s' "$message" | grep -Eqi "$1"; }
     missing=""
     find_missing() {
       missing=""
-      for section in "Status" "Checks run" "Remaining issues"; do
-        lacks "$section" && missing="$missing, $section"
-      done
+      lacks 'status|result|outcome' && missing="$missing, Status"
+      lacks 'check|tests? run|verif' && missing="$missing, Checks run"
+      lacks 'remaining|issue|unverified|not done|limitation' && missing="$missing, Remaining issues"
       missing=${missing#, }
     }
     find_missing
