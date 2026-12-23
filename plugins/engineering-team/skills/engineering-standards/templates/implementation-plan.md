@@ -1,4 +1,7 @@
-# Implementation plan: <title>
+# Run: <title>
+
+**State:** planned | in progress | waiting for the user | done
+**Branch:** <branch> · **Started from:** <commit>
 
 ## Goal
 What the change achieves and for whom, in two or three sentences.
@@ -15,11 +18,12 @@ Cite files as `path:line`.
 The chosen approach and why. Alternatives considered and why they were rejected.
 
 ## Tasks
-| # | Task | Owner (agent) | Files / modules | Depends on |
-|---|------|---------------|-----------------|------------|
-| 1 | ... | ... | ... | - |
+| # | Task | Owner (agent) | Files it owns | Depends on | State | Evidence |
+|---|---|---|---|---|---|---|
+| 1 | ... | ... | ... | - | open | - |
 
-Tasks that run in parallel must not touch the same files.
+States: open, started, done, failed. Tasks that run in parallel must not own the
+same files.
 
 ## Risks and regressions
 What could break, who else depends on the changed code, and how each risk is mitigated.
@@ -30,3 +34,6 @@ commands, manual steps.
 
 ## Needs approval
 Any action from the approval list in autonomy-and-approvals.md, or "None".
+
+## Log
+One line for each failure, change of plan or decision, with the reason.

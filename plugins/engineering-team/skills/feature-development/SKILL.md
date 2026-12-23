@@ -24,8 +24,8 @@ are in its team.md. Steps marked with a tier apply from that tier upwards.
 
 - **Small:** a one-line approach is enough.
 - **Medium:** a short inline plan: tasks, owners, files, risks.
-- **Large:** the implementation-plan template, with tasks partitioned by
-  file ownership and an ADR for significant decisions.
+- **Large:** a run file (recovery.md) with tasks partitioned by file
+  ownership, and an ADR for significant decisions. Keep it up to date.
 
 In every case list the behavior that must not change (testing.md).
 Proceed without waiting unless the plan contains an action that needs
@@ -33,6 +33,7 @@ approval or a major decision the user has not agreed to.
 
 ## 3. Implement
 
+- Save a checkpoint first where recovery.md calls for one.
 - Do Small work yourself or with one `software-engineer`.
 - **Medium/Large:** brief `software-engineer` agents per team.md; parallel
   engineers get disjoint files or worktree isolation. Each brief says who
@@ -41,7 +42,8 @@ approval or a major decision the user has not agreed to.
 ## 4. Verify
 
 Run the tests for the changed area and its dependents, plus linters, type
-checks and build. Check the diff for out-of-scope changes.
+checks and build. Run the scope check (recovery.md) after delegated work, or
+read your own diff.
 **Large:** brief a `qa-engineer` for acceptance and regression tests and
 independent verification.
 

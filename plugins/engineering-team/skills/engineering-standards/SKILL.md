@@ -77,6 +77,7 @@ Read the file that matches what you are doing. Each is short.
 | [domains.md](domains.md) | APIs, databases, frontend/accessibility, infrastructure, performance |
 | [git-and-delivery.md](git-and-delivery.md) | Branching, committing, PRs, documentation updates |
 | [team.md](team.md) | Roles, complexity tiers, delegation, briefs, model and effort selection |
+| [recovery.md](recovery.md) | Large or interrupted work: saved plans, failed tasks, checkpoints, scope check |
 | [autonomy-and-approvals.md](autonomy-and-approvals.md) | Before any destructive, irreversible, production or out-of-scope action |
 
 ## Templates
@@ -84,7 +85,7 @@ Read the file that matches what you are doing. Each is short.
 Fill only the sections that carry information; delete empty ones rather than
 writing "N/A".
 
-- [templates/implementation-plan.md](templates/implementation-plan.md) - plan for a Large change
+- [templates/implementation-plan.md](templates/implementation-plan.md) - plan for a Large change, saved as a run file
 - [templates/decision-record.md](templates/decision-record.md) - an architecture decision record (ADR)
 - [templates/handoff-report.md](templates/handoff-report.md) - specialist report to the Technical Lead:
   status, files changed, decisions, checks run, remaining issues, risks

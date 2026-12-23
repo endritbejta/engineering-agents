@@ -4,6 +4,21 @@ All notable changes to the `engineering-team` plugin. Versions follow
 [semantic versioning](https://semver.org/) and match `version` in
 `plugins/engineering-team/.claude-plugin/plugin.json`.
 
+## 0.4.0 - 2026-12-23
+
+Recovery: interrupted work can be continued, and failed attempts undone.
+
+- Large tasks are tracked in a run file in `.engineering-team/` (ignored by git).
+  A new session continues from it after checking it against the code.
+- New `/engineering-team:plan`: saves a plan and builds nothing.
+- New `/engineering-team:status`: where saved plans stand, checked against the code.
+- New `/engineering-team:checkpoint`: saves, compares and restores the working
+  files, including uncommitted and new ones. Restoring needs approval.
+- Rules for failed tasks: same agent with the failure, stronger agent, new plan,
+  ask. Never the same brief twice.
+- Scope check: lists every file changed outside an engineer's assignment.
+- Six harder behavior evals, one of which kills a session in the middle.
+
 ## 0.3.0 - 2026-12-23
 
 Trust: two defects fixed, claims can be checked, and behavior is tested.

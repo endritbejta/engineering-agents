@@ -84,7 +84,8 @@ Every brief contains:
 Before accepting a specialist's result, the lead:
 
 1. reads the diff (`git diff` / changed files), not only the report;
-2. checks that only the owned files changed;
+2. runs the scope check (recovery.md): did anything change outside the owned
+   files?
 3. compares the report's "Checks run" with the evidence log (below), and
    re-runs the key check (tests, build, linter) on the integrated result;
 4. rejects or returns work whose claims lack evidence.
@@ -136,8 +137,7 @@ Start at the default. Escalate one step (effort first, then model) when:
 - the task turns out more complex than its tier;
 - the consequence of a mistake is high (data, security, public contract).
 
-Do not retry the same failed brief on the same model: change the brief, the
-model, or the effort. Effort levels are `low`, `medium`, `high`, `xhigh`,
+When an attempt fails, follow "When a task fails" in recovery.md. Effort levels are `low`, `medium`, `high`, `xhigh`,
 `max`; models that do not support a level fall back to the highest
 supported level below it. Reserve `max` for exceptional cases.
 

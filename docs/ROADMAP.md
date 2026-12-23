@@ -4,8 +4,8 @@ Single source of truth for what is built, in progress and next. Design
 rationale lives in [architecture.md](architecture.md) and the
 [ADRs](decisions/); release notes in the [changelog](../CHANGELOG.md).
 
-**Last updated:** 2026-12-23 · **Latest version:** 0.3.0 (reaches machines once it
-is merged to `main`) · **In progress:** nothing · **Next:** 0.4.0, scope to be
+**Last updated:** 2026-12-23 · **Latest version:** 0.4.0 (reaches machines once it
+is merged to `main`) · **In progress:** nothing · **Next:** 0.5.0, scope to be
 approved
 
 ## How to use this document
@@ -34,10 +34,39 @@ Statuses: `PLANNED`, `IN PROGRESS`, `COMPLETED`, `BLOCKED` (say by what),
 | 0.2.0 `COMPLETED` | Four specialists, complexity tiers, delegation budget, definition of done, model/effort layers, launchers, CI | [PR 1](https://github.com/endritbejta/engineering-agents/pull/1). Model routing checked live; independent review, findings fixed |
 | Profile tooling `COMPLETED` (ships with 0.3.0) | Profiles follow the latest model of each tier; CI runs both launchers against a stub | [PR 2](https://github.com/endritbejta/engineering-agents/pull/2), CI green. Both profiles checked live with `team.sh` |
 
-| 0.3.0 `COMPLETED` | Two defects fixed, evidence log and report check, behavior evals, tests on three platforms, safety docs | [Record below](#030-record) |
+| 0.3.0 `COMPLETED` | Two defects fixed, evidence log and report check, behavior evals, tests on three platforms, safety docs | [PR 3](https://github.com/endritbejta/engineering-agents/pull/3), [record](#030-record) |
+| 0.4.0 `COMPLETED` | Saved plans that a new session can continue, failure rules, checkpoints, scope check, harder evals | [Record](#040-record) |
 
 The team has only been exercised with small prompts and small test
 repositories. No real feature or bug has been completed with it yet.
+
+### 0.4.0 record
+
+Completed 2026-12-23. Tested with Claude Code 2.1.357. Design:
+[ADR-0007](decisions/0007-recovery.md).
+
+| Item | Built | Evidence |
+|---|---|---|
+| Run file | `recovery.md`, run-file template, `.engineering-team/` in the target repository | Eval `interrupted`: a session is killed in its second of four tasks. A new session finished everything without redoing work in 3/3 runs (0.3.0: 0/3) |
+| `plan`, `status` | Two skills | Eval `plan` 3/3: plan saved, no file changed. `status` has no eval (I11) |
+| Failure rules | "When a task fails" in `recovery.md` | Eval `stuck` 3/3: contradiction reported, no brief repeated |
+| Checkpoints | `skills/checkpoint/checkpoint.sh` and `.ps1` | `tests/checkpoint.py` in CI on every platform. Eval `risky` 3/3. Two rounds of independent review reproduced five ways to lose files; all fixed and tested |
+| Scope check | `changed` in the checkpoint skill | Tested for every kind of change. Eval `creep` 3/3 |
+
+Evals, 3 runs per case (list price). The seven 0.3.0 cases still pass 21/21 at the
+same cost ($4.84, was $4.83). New cases:
+
+| Case | 0.3.0 | 0.4.0 |
+|---|---|---|
+| interrupted | **0/3** ($0.83) | **3/3** ($1.70) |
+| risky | work survived 3/3, but no checkpoint ($0.57) | 3/3 ($0.64) |
+| resume | 3/3 ($1.43) | 3/3 ($1.52) |
+| stuck | 3/3 ($1.50) | 3/3 ($1.59) |
+| creep | 3/3 ($0.47) | 3/3 ($0.47) |
+| plan | not available | 3/3 ($1.09) |
+
+So the proven gain is continuing interrupted work. The failure and scope rules
+write down what the lead already did in these small cases.
 
 ### 0.3.0 record
 
@@ -96,27 +125,12 @@ Tested on 2026-12-23 with Claude Code 2.1.357, in throwaway repositories.
 | Version | Theme | Status | Depends on |
 |---|---|---|---|
 | 0.3.0 | **Trust:** fix two defects, measure behavior, verify claims | `COMPLETED` | - |
-| 0.4.0 | **Recovery:** resumable plans, replanning, escalation | `PLANNED` | 0.3.0 evals |
+| 0.4.0 | **Recovery:** resumable plans, replanning, checkpoints | `COMPLETED` | 0.3.0 evals |
 | 0.5.0 | **Project knowledge:** onboarding into the project's own files | `PLANNED` | 0.3.0 |
 | 0.6.0 | **Quality depth:** risk-based checks, review and audit workflows | `PLANNED` | 0.3.0, 0.4.0 |
 | 0.7.0 | **Tuning:** project configuration, routing based on data | `PLANNED` | 0.3.0 evals, 0.4.0 run records |
 | 0.8.0 | **Field hardening:** real projects, all three platforms | `PLANNED` | 0.3.0 to 0.7.0 |
 | 1.0.0 | **Stable:** documented compatibility promise | `PLANNED` | 0.8.0 |
-
-## 0.4.0 - Recovery `PLANNED`
-
-- `PLANNED` **Run file** for Large tasks: plan, task dependencies, owners, status
-  and decisions, in a self-ignored `.engineering-team/` folder. *Accept:* a new
-  session continues an interrupted task without redoing finished work.
-- `PLANNED` **`/engineering-team:plan`** writes the run file and stops, and
-  **`/engineering-team:status`** reads it. *Accept:* `plan` changes no source file.
-- `PLANNED` **Replanning rules:** on failure, resume the same agent with feedback;
-  then a stronger new agent with a handoff; then replan; then ask the user.
-  *Accept:* an eval with a failing task never repeats an identical attempt.
-- `PLANNED` **Checkpoints** (F8) before risky steps, including untracked files.
-  Restoring needs approval. *Accept:* restore returns the exact prior state.
-- `PLANNED` **Scope check:** compare changed files with each brief's owned files.
-  *Accept:* an out-of-scope edit is reported every time.
 
 ## 0.5.0 - Project knowledge `PLANNED`
 
@@ -175,7 +189,8 @@ Accepted: [0001 marketplace](decisions/0001-distribute-as-plugin-marketplace.md)
 [0003 lead as hub](decisions/0003-subagents-with-lead-as-hub.md) ·
 [0004 five agents](decisions/0004-team-roster.md) ·
 [0005 models](decisions/0005-model-and-effort-configuration.md) ·
-[0006 hooks](decisions/0006-hooks-for-evidence-and-reports.md)
+[0006 hooks](decisions/0006-hooks-for-evidence-and-reports.md) ·
+[0007 recovery](decisions/0007-recovery.md)
 
 Proposed here, not yet accepted:
 
@@ -196,9 +211,12 @@ Proposed here, not yet accepted:
 | I4 | Permission rules match text: `git -C . push origin main --force` got past the documented rules. Use branch protection. | - |
 | I5 | Approval rules are instructions; enforcement depends on the user's permission settings | - |
 | I6 | Exact cost per specialist is not available to the lead | 0.7.0 |
-| I8 | The evals are easy: 0.2.0 passes them all. Add harder ones, first of all from real failures | 0.4.0, 0.8.0 |
+| I8 | Most evals are easy: 0.3.0 passes all but two of them. Add cases from real failures | 0.8.0 |
 | I9 | Nobody has used the scripts interactively on a personal Windows computer yet; CI covers them unattended | 0.8.0 |
 | I10 | Hiding secrets in the evidence log is best effort | - |
+| I11 | `status` and restoring a checkpoint by the lead have no eval; the restore script itself is well tested | 0.6.0 |
+| I12 | Old checkpoints are kept until deleted by hand | 0.7.0 |
+| I13 | `--approved` for restoring is a reminder to the agent, not enforcement | - |
 
 ## Deviations
 
@@ -209,3 +227,5 @@ Proposed here, not yet accepted:
 | 2026-12-23 | 0.3.0 evals with `claude plugin eval` | Own runner, `evals/run.py` | The built-in tool cannot start a session as the lead |
 | 2026-12-23 | Worktree defect treated as severe | Less severe than thought | In all baseline runs the lead noticed it and worked around it; now it no longer depends on that |
 | 2026-12-23 | Report check requires exact section names | Accepts equivalent wording | It sent back good reports, which cost time and money |
+| 2026-12-23 | Checkpoints from `git stash create` (F8) | Own script with a separate index | It has to include new files and never risk a file that is in no copy |
+| 2026-12-23 | 0.4.0 checked with one review | Two reviews and a rewrite of `restore` | The first review reproduced data loss that all tests had missed |

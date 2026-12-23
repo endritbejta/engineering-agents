@@ -39,6 +39,7 @@ stop before guessing at a fix.
 
 - Make the minimal fix at the root cause and keep the reproduction as a
   regression test.
+- If an attempt fails, follow "When a task fails" in recovery.md.
 - If the right fix is large, risky or architectural, present the options
   and a recommendation instead of applying a large change silently.
 

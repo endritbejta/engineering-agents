@@ -67,6 +67,21 @@ jobs:
       - name: Hook logic (sh)
         if: runner.os != 'Windows'
         run: python tests/hooks/run.py sh -c
+      - name: Checkpoints (sh)
+        if: runner.os != 'Windows'
+        run: python tests/checkpoint.py sh
+      - name: Checkpoints (Git Bash)
+        if: runner.os == 'Windows' && matrix.expect == 'sh'
+        shell: cmd
+        run: python tests/checkpoint.py "C:\Program Files\Git\bin\bash.exe"
+      - name: Checkpoints (Windows PowerShell 5.1)
+        if: matrix.expect == 'powershell'
+        shell: cmd
+        run: python tests/checkpoint.py powershell.exe -NoProfile -ExecutionPolicy Bypass -File
+      - name: Checkpoints (PowerShell 7)
+        if: matrix.expect == 'powershell'
+        shell: cmd
+        run: python tests/checkpoint.py pwsh.exe -NoProfile -ExecutionPolicy Bypass -File
       - name: Hook logic (Git Bash)
         if: runner.os == 'Windows' && matrix.expect == 'sh'
         shell: cmd

@@ -38,7 +38,7 @@ user ──► technical-lead
 | Trivial | none | none | check run + self-review of diff |
 | Small | one line | optional, one engineer | self-review of diff |
 | Medium | short inline | selective | independent |
-| Large | written template + ADRs | parallel specialists | independent + QA |
+| Large | saved run file + ADRs | parallel specialists | independent + QA |
 
 Specialists report back with a short **handoff report** (status, files,
 decisions, checks run, remaining issues, risks). A hook sends a specialist back
@@ -47,6 +47,17 @@ commands really ran and whether they succeeded. The lead compares the report
 with that log, checks the diff and re-runs key checks before accepting
 anything, and finishes with a **completion report** scaled to the tier.
 Why and how: [ADR-0006](decisions/0006-hooks-for-evidence-and-reports.md).
+
+## When things go wrong
+
+| Situation | What the lead does |
+|---|---|
+| The session ends in the middle | A new session reads the run file in `.engineering-team/`, checks it against the code, and continues with what is really left |
+| A task fails | Same agent with the exact failure, then a stronger new agent, then a new plan, then it asks you. Never the same attempt twice |
+| A step is risky | Saves a checkpoint first. Going back needs your approval |
+| An engineer edits other files | The scope check lists every such file, and the lead has it undone or names it in the report |
+
+Rules: `recovery.md` in the standards. Why: [ADR-0007](decisions/0007-recovery.md).
 
 ## Models and effort
 
@@ -104,6 +115,7 @@ plugins/engineering-team/agents/          the five agents (role only)
 plugins/engineering-team/skills/
   engineering-standards/                  rules, team.md, templates
   feature-development/ bug-investigation/ project-audit/   procedures
+  plan/ status/ checkpoint/               saved plans and snapshots
 profiles/                                 model profiles (.env)
 scripts/install.*                         install / update / status / uninstall
 scripts/team.*                            launch the team, optionally with a profile
