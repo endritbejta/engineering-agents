@@ -131,8 +131,16 @@ requests to the Technical Lead automatically, and you can ask for it by name
 /engineering-team:bug-investigation checkout fails with 500 when the cart is empty
 ```
 
-To make it the default agent in one repository, set `"agent":
-"engineering-team:technical-lead"` in that repository's `.claude/settings.json`.
+To make it the default in one repository, add this to that repository's
+`.claude/settings.json`. The last two settings do what the launcher does:
+
+```json
+{
+  "agent": "engineering-team:technical-lead",
+  "effortLevel": "high",
+  "worktree": { "baseRef": "head" }
+}
+```
 
 ### Make the team available to everyone in a repository
 
@@ -203,6 +211,9 @@ In tests these stopped `git push --force`, `git push origin main --force`,
 `-f`, `--force-with-lease` and `+main`. They match the text of a command, so
 another spelling can slip past: `git -C . push origin main --force` did. For
 branches that matter, also turn on **branch protection** on GitHub.
+
+On Windows without Git Bash, Claude uses the PowerShell tool instead of Bash, and
+`Bash(...)` rules do not apply to it. Repeat each rule as `PowerShell(...)`.
 
 ### What the plugin records
 

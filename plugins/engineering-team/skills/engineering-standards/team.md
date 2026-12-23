@@ -57,7 +57,9 @@ When unsure between two tiers, pick the higher one for risk-related work
 
 ### Parallel engineers in worktrees
 
-1. Commit your current work first: a worktree never contains uncommitted changes.
+1. Commit the team's work so far: a worktree never contains uncommitted changes.
+   Leave uncommitted changes that the user made alone, and ask if the engineers
+   need them.
 2. Start each engineer with `isolation: "worktree"`. Put the base commit (the
    full `git rev-parse HEAD`) in the brief: a worktree may start from the
    remote default branch instead of your branch.
@@ -93,12 +95,15 @@ The plugin records each shell command a team agent runs in
 `engineering-team-evidence.log` in your session's scratchpad directory. Each
 line has the time, agent, agent id, status and command, separated by tabs.
 
-- `ok` means the command exited with 0, `FAILED` that it did not, `started` that
-  it runs in the background with an unknown result. A pipe or `|| true` can hide
-  a failure behind `ok`, so read the command too.
+- `ok` means Claude Code reported success, `FAILED` an error, and `started` that
+  it was still running in the background, so its result is unknown. A pipe or
+  `|| true` can hide a failure behind `ok`, so read the command too.
+- Commands are JSON-escaped, likely secrets read `[redacted]`, and a long command
+  ends in `...[cut]`.
 - `INCOMPLETE` means a specialist finished without a complete report even after
   being asked again. Treat its work as unverified.
-- A claimed check that is missing or `FAILED` is not evidence: run it yourself.
+- A claimed check that is missing, `FAILED` or `started` is not evidence: run it
+  yourself. A missing line does not prove a false claim; lines can get lost.
   If there is no log, validate as if every claim were unproven.
 
 ## Model and effort selection

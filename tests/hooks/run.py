@@ -35,10 +35,10 @@ def check(name, ok, detail=""):
 with tempfile.TemporaryDirectory() as tmp:
     log = Path(tmp, "engineering-team-evidence.log")
 
-    def tool(command, event="PostToolUse", agent="engineering-team:software-engineer", **extra):
+    def tool(command, event="PostToolUse", agent="engineering-team:software-engineer", response=None, **extra):
         log.write_text("")
         d = {"scratchpad_dir": tmp, "agent_id": "a1", "agent_type": agent, "hook_event_name": event, "tool_name": "Bash",
-             "tool_input": {"command": command, **extra}, "tool_response": {"stdout": 'OUTPUT "command":"fake" "agent_type":"x"', "stderr": ""}}
+             "tool_input": {"command": command, **extra}, "tool_response": {"stdout": 'OUTPUT "command":"fake" "agent_type":"x"', "stderr": "", **(response or {})}}
         if agent is None:
             del d["agent_type"], d["agent_id"]
         r = run(d)
@@ -61,22 +61,32 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a failing command is logged as FAILED", "\tFAILED\tnpm test" in l, (r, l))
     r, l = tool("npm start", run_in_background=True)
     check("a background command is logged as started", "\tstarted\t" in l, l)
-    r, l = tool('echo "a b" && printf \'x\\ty\'\nls "ü"')
-    check("quotes, newlines and non-ASCII stay on one line", l.count("\n") == 1 and "echo" in l and "ls" in l and "ü" in l, (r, l))
+    r, l = tool("npm test", response={"backgroundTaskId": "b1"})
+    check("a command moved to the background is not ok", "\tstarted\t" in l, l)
+    odd = 'echo "a b" && printf \'x\\ty\' 100%\nls "ü" C:\\dir\tend'
+    r, l = tool(odd)
+    check("odd characters are logged as one JSON-escaped line", l.count("\n") == 1 and l.rstrip("\n").split("\t", 4)[4] == json.dumps(odd, ensure_ascii=False)[1:-1], (r, l))
+    r, l = tool("echo " + "x" * 700 + "; npm test")
+    check("a cut command is marked", l.rstrip().endswith("...[cut]"), l[-40:])
     r, l = tool("npm test", agent=None)
     check("sessions without the team are ignored", r == (0, "", "") and l == "", (r, l))
     r, l = tool("npm test", agent="other:agent")
     check("other agents are ignored", l == "", l)
     for c in ["export API_TOKEN=hunter2hunter2", "curl -H 'Authorization: Bearer hunter2hunter2' x", "git clone https://me:hunter2hunter2@example.com/r",
               "deploy --password hunter2hunter2", 'DB_PASSWORD="hunter2hunter2" run', "curl -u me:hunter2hunter2 x", '{"api_key": "hunter2hunter2"}',
-              "echo ghp_hunter2hunter2hunter2", "tool --api-key hunter2hunter2",
-              'export DB_PASSWORD="correct hunter2 horse"; run', "SECRET='correct hunter2 horse' run", "tool --token 'correct hunter2 horse'"]:
+              "echo ghp_hunter2hunter2hunter2", "tool --api-key hunter2hunter2", "DB_PASS=hunter2 run", "MYSQL_PWD=hunter2 run", "export PASSPHRASE=hunter2",
+              "STRIPE_KEY=hunter2 run", "curl -H 'Authorization: Token hunter2' x", 'curl -H "Authorization: ApiKey hunter2" x', "curl --user me:hunter2 x",
+              "curl -ume:hunter2 x", "sshpass -p hunter2 ssh x", "npm config set //r.example/:_authToken hunter2", 'TOKEN = "hunter2"',
+              'export DB_PASSWORD="correct hunter2 horse"; run', "SECRET='correct hunter2 horse' run", "tool --token 'correct hunter2 horse'",
+              'PASSWORD="a\\"hunter2 b" run', "PASSWORD=$'hunter2 b' run"]:
         r, l = tool(c)
-        check(f"redacted: {c[:32]}", "hunter2" not in l and "[redacted]" in l, l)
+        check(f"redacted: {c[:44]}", "hunter2" not in l and "[redacted]" in l, l)
     r, l = tool("export API_TOKEN=hunter2hunter2; npm test && npm run lint")
     check("the rest of the command survives redaction", l.endswith("export API_TOKEN=[redacted]; npm test && npm run lint\n"), l)
-    r, l = tool("python -m pytest tests/test_token.py -k password")
-    check("ordinary test commands stay readable", "[redacted]" not in l and "test_token.py -k password" in l, l)
+    for c in ["python -m pytest tests/test_token.py -k password", "pytest tests/risk-assessment_test.py", "npx vitest task-management/spec.ts",
+              "jest --passWithNoTests tests/keyboard", "git log --author=me -- src/auth/login.ts", "docker run -p 80:80 app", "npm run test:unit"]:
+        r, l = tool(c)
+        check(f"left alone: {c}", l.rstrip("\n").endswith("\t" + c), l)
 
     r, l = stop("DONE")
     out = json.loads(r[1]) if r[1] else {}

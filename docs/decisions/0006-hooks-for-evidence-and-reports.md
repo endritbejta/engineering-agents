@@ -42,8 +42,8 @@ Blocking dangerous commands stays with the user's permission rules, which
 Claude Code enforces and which hold in every mode.
 
 ## Consequences
-The lead can compare claims with what ran. The log shows exit codes, not
+The lead can compare claims with what ran. The log shows success or failure, not
 meaning: `npm test | tail` is `ok` even when tests fail, so the lead still re-runs
-the key check. A log line may be missing if the session ends abruptly; missing
-means unproven, not false. Agents can write to the scratchpad, so this guards
+the key check. A log line may be missing if the session ends abruptly or many agents write at
+the same moment; missing means unproven, not false. Agents can write to the scratchpad, so this guards
 against mistakes, not against a deliberately deceptive agent.

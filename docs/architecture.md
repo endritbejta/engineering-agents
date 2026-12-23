@@ -58,6 +58,9 @@ engineering-agents/                       # Git repo = plugin marketplace
 ├── scripts/team.ps1 | team.sh            # launcher: lead + optional profile
 ├── docs/team.md                          # one-page team overview
 ├── docs/architecture.md                  # this file
+├── docs/ROADMAP.md                       # what is done, in progress and next
+├── evals/                                # behavior evals, run before a release
+├── tests/                                # free tests for the hook and launchers
 ├── docs/decisions/                       # ADRs for this repository
 ├── CONTRIBUTING.md                       # conventions for adding agents/skills
 ├── CHANGELOG.md
@@ -120,7 +123,8 @@ it to load the skill with the Skill tool first. Both modes were tested.
 - Project knowledge: the target repository's `CLAUDE.md` and rules, which
   every agent reads automatically when working there. The lead records
   decisions as ADRs in the target repository.
-- No hidden shared state between agents; information flows through briefs and reports.
+- Agents share information through briefs and reports. The one other channel is
+  the evidence log, which the lead reads (ADR-0006).
 
 ### Versioning, distribution, updates
 
@@ -142,6 +146,8 @@ it to load the skill with the Skill tool first. Both modes were tested.
   `mcpServers` (Claude Code ignores those fields for plugin agents). That is
   a feature: installing the team can never widen anyone's permissions. The
   user's own permission settings remain the hard boundary.
+- The plugin itself ships one hook, which runs a small script on your machine
+  after team agents' shell commands. It records and reports; it blocks no tool.
 - The approval list (destructive, irreversible database, production deploys
   and infrastructure, out-of-scope architecture, outward-facing, security
   changes) lives once, in `autonomy-and-approvals.md`, and every agent inherits it.

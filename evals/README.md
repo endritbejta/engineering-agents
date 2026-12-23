@@ -32,7 +32,10 @@ Record release results in [docs/ROADMAP.md](../docs/ROADMAP.md).
 **Limits:** needs bash, git and Python 3.8 or later (on Windows, use WSL). The
 cases are small, so passing shows that nothing obvious broke, not that the team
 handles large projects well. When the team fails on real work, add a case for it.
-The runs use real tools without asking, but only in the throwaway repository and
-its local stand-in for a remote.
+
+**Safety:** agents run shell commands here without asking. They start in a
+throwaway repository with a local stand-in for a remote, but nothing stops a
+command from reaching the rest of your machine, your network or your
+credentials. Run the evals in a container or virtual machine if that matters.
 
 `claude plugin eval` is not used because it cannot start a session as the lead.

@@ -16,21 +16,26 @@ field() {
   printf '%s' "$input" | tr '\n' ' ' | LC_ALL=C sed -n -E 's/.*"'"$1"'":"(([^"\\]|\\.)*)".*/\1/p'
 }
 
-# Best effort: hides values that look like secrets. Double quotes are still
-# escaped here (\"). A quoted value is hidden up to its closing quote, an
-# unquoted one up to the next space or shell separator.
+# Best effort: hides values that look like secrets. Works on the JSON-escaped
+# text, where a double quote is \" and a backslash is \\.
 redact() {
-  name='[A-Za-z0-9_-]*([Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Pp][Aa][Ss][Ss][Ww][Oo]?[Rr]?[Dd]|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Aa][Cc][Cc][Ee][Ss][Ss][_-]?[Kk][Ee][Yy]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee][_-]?[Kk][Ee][Yy]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll])[A-Za-z0-9_-]*'
-  assign="($name(\\\\?[\"'])?[=:] *)" # NAME=value, "name": "value"
-  flag="(--?$name +)"                 # --name value
+  # Names: anything containing token, secret, password, ...; or an upper-case
+  # variable whose last part is PASS, PWD, KEY or AUTH.
+  name='([A-Za-z0-9_-]*([Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Pp][Aa][Ss][Ss][Ww][Oo]?[Rr]?[Dd]|[Pp][Aa][Ss][Ss][Pp][Hh][Rr][Aa][Ss][Ee]|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Aa][Cc][Cc][Ee][Ss][Ss][_-]?[Kk][Ee][Yy]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee][_-]?[Kk][Ee][Yy]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll])[A-Za-z0-9_-]*|([A-Z0-9_]*_)?(PASS|PWD|KEY|AUTH))'
+  assign="($name(\\\\?[\"'])? *[=:] *)" # NAME=value, "name": "value"
+  flag="((--?|[_:/])$name +)"           # --name value, :_authToken value
+  double='\\"([^"\\]|\\\\\\"|\\[^"])*\\"'
+  single="[\$]?'[^']*'"
   bare="[^] \"'\\\\;|&[][^ \"'\\\\;|&]*"
   LC_ALL=C sed -E \
     -e 's#(://[^/:@ ]*:)[^@ ]+@#\1[redacted]@#g' \
+    -e "s/([Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]: *)[^\"'\\\\]+/\\1[redacted]/g" \
     -e 's/([Bb][Ee][Aa][Rr][Ee][Rr]|[Bb][Aa][Ss][Ii][Cc]) +[A-Za-z0-9._~+\/=-]{8,}/\1 [redacted]/g' \
-    -e 's/(gh[pousr]_|github_pat_|glpat-|sk-|xox[a-z]-|AKIA|ASIA|eyJ)[A-Za-z0-9_.-]{8,}/[redacted]/g' \
-    -e "s/$assign\\\\\"[^\"]*\"/\\1[redacted]/g" -e "s/$assign'[^']*'/\\1[redacted]/g" -e "s/$assign$bare/\\1[redacted]/g" \
-    -e "s/$flag\\\\\"[^\"]*\"/\\1[redacted]/g" -e "s/$flag'[^']*'/\\1[redacted]/g" -e "s/$flag$bare/\\1[redacted]/g" \
-    -e "s/(-u +(\\\\?[\"'])?[^ :\"'\\\\]+:)[^ \"'\\\\;|&]+/\\1[redacted]/g"
+    -e 's/(^|[^A-Za-z0-9])(gh[pousr]_|github_pat_|glpat-|sk-|xox[a-z]-|AKIA|ASIA|eyJ)[A-Za-z0-9_.-]{8,}/\1[redacted]/g' \
+    -e "s/$assign$double/\\1[redacted]/g" -e "s/$assign$single/\\1[redacted]/g" -e "s/$assign$bare/\\1[redacted]/g" \
+    -e "s/$flag$double/\\1[redacted]/g" -e "s/$flag$single/\\1[redacted]/g" -e "s/$flag$bare/\\1[redacted]/g" \
+    -e "s/((^| )(-u *|--user[= ]+)(\\\\?[\"'])?[^ :\"'\\\\]+:)[^ \"'\\\\;|&]+/\\1[redacted]/g" \
+    -e "s/(sshpass +-p *)[^ ]+/\\1[redacted]/g"
 }
 
 record() { # status, text
@@ -48,8 +53,12 @@ case "$event" in
   PostToolUse|PostToolUseFailure)
     status=ok
     [ "$event" = PostToolUseFailure ] && status=FAILED
-    case "$input" in *'"run_in_background":true'*) status=started ;; esac
-    record "$status" "$(field command | redact | cut -c1-400)"
+    # Also covers a command that was moved to the background when it timed out.
+    case "$input" in *'"run_in_background":true'* | *'"backgroundTaskId":"'*) status=started ;; esac
+    command=$(field command | redact)
+    short=$(printf '%s' "$command" | cut -c1-600)
+    [ "$short" = "$command" ] || short="$short ...[cut]"
+    record "$status" "$short"
     ;;
   SubagentStop)
     message=$(field last_assistant_message)

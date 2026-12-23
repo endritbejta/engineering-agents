@@ -12,16 +12,28 @@ try {
         return $null
     }
 
-    # Best effort: hides values that look like secrets.
+    # Best effort: hides values that look like secrets. Same rules as team-hook.sh,
+    # but on the plain text.
     function Hide-Secret([string]$Text) {
-        $name = '[A-Za-z0-9_-]*(?:token|secret|passwo?r?d|api[_-]?key|access[_-]?key|private[_-]?key|credential)[A-Za-z0-9_-]*'
-        $value = '(?:"[^"]*"|''[^'']*''|[^\s"''\\;|&\[\]][^\s"''\\;|&]*)'
-        $Text = $Text -replace '(://[^/:@ ]*:)[^@ ]+@', '$1[redacted]@'
-        $Text = $Text -replace '(bearer|basic) +[A-Za-z0-9._~+/=-]{8,}', '$1 [redacted]'
-        $Text = $Text -creplace '(gh[pousr]_|github_pat_|glpat-|sk-|xox[a-z]-|AKIA|ASIA|eyJ)[A-Za-z0-9_.-]{8,}', '[redacted]'
-        $Text = $Text -replace "($name[`"']?[=:] *)$value", '$1[redacted]'
-        $Text = $Text -replace "(--?$name +)$value", '$1[redacted]'
-        return $Text -replace '(-u +["'']?[^ :"''\\]+:)[^ "''\\;|&]+', '$1[redacted]'
+        $name = '(?:[A-Za-z0-9_-]*(?i:token|secret|passwo?r?d|passphrase|api[_-]?key|access[_-]?key|private[_-]?key|credential)[A-Za-z0-9_-]*|(?:[A-Z0-9_]*_)?(?:PASS|PWD|KEY|AUTH))'
+        $value = '(?:"(?:[^"\\]|\\.)*"|\$?''[^'']*''|[^\s"''\\;|&\[\]][^\s"''\\;|&]*)'
+        $rules = @(
+            @('(://[^/:@ ]*:)[^@ ]+@', '$1[redacted]@'),
+            @('((?i:authorization): *)[^"''\\]+', '$1[redacted]'),
+            @('((?i:bearer|basic)) +[A-Za-z0-9._~+/=-]{8,}', '$1 [redacted]'),
+            @('(^|[^A-Za-z0-9])(?:gh[pousr]_|github_pat_|glpat-|sk-|xox[a-z]-|AKIA|ASIA|eyJ)[A-Za-z0-9_.-]{8,}', '$1[redacted]'),
+            @("($name[`"']? *[=:] *)$value", '$1[redacted]'),
+            @("((?:--?|[_:/])$name +)$value", '$1[redacted]'),
+            @('((?:^| )(?:-u *|--user[= ]+)["'']?[^ :"''\\]+:)[^ "''\\;|&]+', '$1[redacted]'),
+            @('(sshpass +-p *)[^ ]+', '$1[redacted]')
+        )
+        foreach ($rule in $rules) { $Text = $Text -creplace $rule[0], $rule[1] }
+        return $Text
+    }
+
+    # One line, escaped the way JSON does it, so both versions log the same text.
+    function Format-Line([string]$Text) {
+        return $Text.Replace('\', '\\').Replace('"', '\"').Replace("`r", '\r').Replace("`n", '\n').Replace("`t", '\t')
     }
 
     function Add-Record([string]$Status, [string]$Text) {
@@ -30,7 +42,11 @@ try {
         $id = Get-Field $data 'agent_id'
         if (-not $id) { $id = 'main' }
         $line = @([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'), ($agent -replace '^engineering-team:', ''), $id, $Status, $Text) -join "`t"
-        [System.IO.File]::AppendAllText((Join-Path $dir 'engineering-team-evidence.log'), "$line`n")
+        # Another agent may be writing at the same moment.
+        for ($try = 0; $try -lt 20; $try++) {
+            try { [System.IO.File]::AppendAllText((Join-Path $dir 'engineering-team-evidence.log'), "$line`n"); return }
+            catch { Start-Sleep -Milliseconds (20 + (Get-Random -Maximum 60)) }
+        }
     }
 
     function Get-Missing([string]$Text) {
@@ -42,9 +58,10 @@ try {
         { $_ -in 'PostToolUse', 'PostToolUseFailure' } {
             $status = if ($_ -eq 'PostToolUseFailure') { 'FAILED' } else { 'ok' }
             $toolInput = Get-Field $data 'tool_input'
-            if ((Get-Field $toolInput 'run_in_background') -eq $true) { $status = 'started' }
-            $command = Hide-Secret (([string](Get-Field $toolInput 'command')) -replace "`r?`n", '\n' -replace "`t", '\t')
-            if ($command.Length -gt 400) { $command = $command.Substring(0, 400) }
+            # Also covers a command that was moved to the background when it timed out.
+            if ((Get-Field $toolInput 'run_in_background') -eq $true -or (Get-Field (Get-Field $data 'tool_response') 'backgroundTaskId')) { $status = 'started' }
+            $command = Format-Line (Hide-Secret ([string](Get-Field $toolInput 'command')))
+            if ($command.Length -gt 600) { $command = $command.Substring(0, 600) + ' ...[cut]' }
             Add-Record $status $command
         }
         'SubagentStop' {
