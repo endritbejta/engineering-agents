@@ -33,6 +33,22 @@ $Allowed = '^(ANTHROPIC_DEFAULT_(OPUS|SONNET|HAIKU|FABLE)_MODEL|CLAUDE_CODE_SUBA
 
 function Fail([string]$Message) { [Console]::Error.WriteLine("ERROR: $Message"); exit 1 }
 
+# Returns the model ID a tier alias currently stands for. ANTHROPIC_DEFAULT_*
+# variables need an ID, not an alias, so profiles name a tier and this looks up
+# the version. /cost is a local command: no API call, no cost, under a second.
+# ErrorActionPreference is relaxed because Windows PowerShell 5.1 turns
+# redirected native stderr into terminating errors.
+function Resolve-ModelAlias([string]$Alias) {
+    $ErrorActionPreference = 'Continue'
+    $lines = @(& claude -p --safe-mode --no-session-persistence --model $Alias --verbose --output-format stream-json /cost 2>$null)
+    foreach ($l in $lines) {
+        if ("$l" -match '"subtype":"init"' -and "$l" -match '"model":"([^"]+)"' -and $Matches[1] -ne $Alias) {
+            return $Matches[1]
+        }
+    }
+    Fail "Could not look up the current '$Alias' model. Check that 'claude' works, or put a full model ID in the profile."
+}
+
 $rest = @($args)
 $modelProfile = $null
 if ($rest.Count -gt 0) {
@@ -62,6 +78,7 @@ if ($modelProfile) {
     $file = $modelProfile
     if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { $file = Join-Path $ProfilesDir "$modelProfile.env" }
     if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { Fail "Profile not found: $modelProfile (looked for $file)" }
+    $settings = [ordered]@{}
     foreach ($raw in Get-Content -LiteralPath $file) {
         $line = $raw.TrimStart([char]0xFEFF).Trim()
         if ($line -eq '' -or $line.StartsWith('#')) { continue }
@@ -70,8 +87,15 @@ if ($modelProfile) {
         $key = $line.Substring(0, $i).Trim()
         $value = $line.Substring($i + 1).Trim().Trim('"', "'")
         if ($key -notmatch $Allowed) { Fail "Key not allowed in a profile: $key" }
-        [Environment]::SetEnvironmentVariable($key, $value, 'Process')
-        [Console]::Error.WriteLine("  $key=$value")
+        if ($key -like 'ANTHROPIC_DEFAULT_*' -and $value -in @('opus', 'sonnet', 'haiku', 'fable')) {
+            $value = Resolve-ModelAlias $value
+        }
+        $settings[$key] = $value
+    }
+    # Set only after every lookup, so one remapping cannot affect the next.
+    foreach ($key in $settings.Keys) {
+        [Environment]::SetEnvironmentVariable($key, $settings[$key], 'Process')
+        [Console]::Error.WriteLine("  $key=$($settings[$key])")
     }
     [Console]::Error.WriteLine("==> Profile: $modelProfile")
 }

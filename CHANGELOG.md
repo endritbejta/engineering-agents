@@ -4,6 +4,14 @@ All notable changes to the `engineering-team` plugin. Versions follow
 [semantic versioning](https://semver.org/) and match `version` in
 `plugins/engineering-team/.claude-plugin/plugin.json`.
 
+## Unreleased
+
+Repository tooling only; the plugin itself is unchanged, so no version bump.
+
+- Profiles name tiers (`opus`, `sonnet`) instead of model versions; the
+  launcher looks up the current model at start.
+- CI runs both launchers against a stub `claude`.
+
 ## 0.2.0 - 2026-12-18
 
 Team review: roster, model/effort configuration, delegation rules, standards.
