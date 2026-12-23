@@ -18,6 +18,21 @@ fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 trim() { local s="$1"; s="${s#"${s%%[![:space:]]*}"}"; printf '%s' "${s%"${s##*[![:space:]]}"}"; }
 
+# Prints the model ID a tier alias currently stands for. ANTHROPIC_DEFAULT_*
+# variables need an ID, not an alias, so profiles name a tier and this looks up
+# the version. /cost is a local command: no API call, no cost, under a second.
+# MSYS_NO_PATHCONV stops Git Bash on Windows from rewriting "/cost" as a path.
+resolve_alias() {
+  local id
+  id="$(MSYS_NO_PATHCONV=1 claude -p --safe-mode --no-session-persistence --model "$1" \
+      --verbose --output-format stream-json -- /cost 2>/dev/null </dev/null |
+    sed -n '/"subtype":"init"/s/.*"model":"\([^"]*\)".*/\1/p')" || true
+  case "$id" in
+    ''|"$1") fail "Could not look up the current '$1' model. Check that 'claude' works, or put a full model ID in the profile." ;;
+  esac
+  printf '%s' "$id"
+}
+
 profile=""
 case "${1:-}" in
   --profile)
@@ -37,6 +52,7 @@ if [ -n "$profile" ]; then
   file="$profile"
   [ -f "$file" ] || file="$PROFILES_DIR/$profile.env"
   [ -f "$file" ] || fail "Profile not found: $profile (looked for $file)"
+  keys=(); values=()
   while IFS= read -r line || [ -n "$line" ]; do
     line="${line#$'\xEF\xBB\xBF'}"          # UTF-8 BOM
     line="$(trim "${line%$'\r'}")"
@@ -46,9 +62,17 @@ if [ -n "$profile" ]; then
     value="$(trim "${line#*=}")"
     value="${value#[\"\']}"; value="${value%[\"\']}"
     [[ "$key" =~ $ALLOWED ]] || fail "Key not allowed in a profile: $key"
-    export "$key=$value"
-    printf '  %s=%s\n' "$key" "$value" >&2
+    case "$key:$value" in
+      ANTHROPIC_DEFAULT_*:opus|ANTHROPIC_DEFAULT_*:sonnet|ANTHROPIC_DEFAULT_*:haiku|ANTHROPIC_DEFAULT_*:fable)
+        value="$(resolve_alias "$value")" ;;
+    esac
+    keys+=("$key"); values+=("$value")
   done < "$file"
+  # Export only after every lookup, so one remapping cannot affect the next.
+  for ((i = 0; i < ${#keys[@]}; i++)); do
+    export "${keys[$i]}=${values[$i]}"
+    printf '  %s=%s\n' "${keys[$i]}" "${values[$i]}" >&2
+  done
   echo "==> Profile: $profile" >&2
 fi
 

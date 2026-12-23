@@ -81,8 +81,9 @@ Limitations:
 - Effort levels depend on the model; an unsupported level falls back to the
   highest supported one below it. Effort is not visible in Claude Code's
   output, so effort settings are checked by validation, not observed.
-- On Bedrock/Vertex/Foundry aliases map to that provider's models; adjust
-  the model IDs in profiles.
+- Nothing names a model version: agents and profiles use tier names, and
+  Claude Code decides the current model for each tier. On Bedrock, Vertex and
+  Foundry that can be an older model than on the Anthropic API.
 - A managed `availableModels` allowlist overrides all of the above.
 - The lead delegates reliably when it is the **main session agent** (tested).
   When the lead itself runs as a subagent, it can delegate only if nested

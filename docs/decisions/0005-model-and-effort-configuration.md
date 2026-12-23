@@ -35,6 +35,14 @@ Verified facts (docs and tests on Claude Code 2.1.352):
 4. **Agent variants per model** (`reviewer-opus`) - duplication.
 
 ## Consequences
-Profiles change whole tiers, not single agents. Model IDs in profiles must
-be updated when new models ship, and differ on Bedrock/Vertex. Effort cannot
-be observed in output, so it is verified by configuration review only.
+Profiles change whole tiers, not single agents. Effort cannot be observed in
+output, so it is verified by configuration review only.
+
+## Update 2026-12-23: profiles name tiers, not versions
+Profiles first held full model IDs and went stale when Opus 5.6 shipped.
+`ANTHROPIC_DEFAULT_*_MODEL` rejects an alias as its value (tested on 2.1.357:
+`model_not_found`), so the launcher resolves the tier name to the current ID
+at start. It reads the model from the init message of
+`claude -p --model <tier> ... /cost`, a local command that makes no API call.
+If a future Claude Code changes that output, the launcher stops with an error;
+a full model ID in the profile still works.

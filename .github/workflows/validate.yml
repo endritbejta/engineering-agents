@@ -39,3 +39,32 @@ jobs:
             if ($errors) { $errors | ForEach-Object { Write-Error "$($f.Name): $_" }; exit 1 }
             "ok $($f.Name)"
           }
+      - name: Create a stub claude for launcher tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/stub"
+          cat > "$RUNNER_TEMP/stub/claude" <<'STUB'
+          #!/usr/bin/env bash
+          # Alias lookup: answer like `claude -p --model <alias> ... /cost`.
+          if [[ " $* " == *" /cost "* ]]; then
+            while [ "$1" != "--model" ]; do shift; done
+            echo "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-$2-latest\"}"
+            exit 0
+          fi
+          echo "args=$* opus=${ANTHROPIC_DEFAULT_OPUS_MODEL:-} sonnet=${ANTHROPIC_DEFAULT_SONNET_MODEL:-} haiku=${ANTHROPIC_DEFAULT_HAIKU_MODEL:-}"
+          STUB
+          chmod +x "$RUNNER_TEMP/stub/claude"
+          echo "$RUNNER_TEMP/stub" >> "$GITHUB_PATH"
+      - name: Test launchers (bash and PowerShell behave the same)
+        run: |
+          lead="--agent engineering-team:technical-lead"
+          check() { if [ "$2" = "$3" ]; then echo "ok $1"; else printf 'FAIL %s\n want: %s\n got:  %s\n' "$1" "$2" "$3"; exit 1; fi; }
+          ps() { pwsh -NoProfile -File scripts/team.ps1 "$@"; }
+          want="args=$lead --effort high opus= sonnet=claude-opus-latest haiku=claude-sonnet-latest"
+          check "sh max-quality" "$want" "$(scripts/team.sh --profile max-quality --effort high)"
+          check "ps max-quality" "$want" "$(ps -ModelProfile max-quality --effort high)"
+          want="args=$lead opus=claude-sonnet-latest sonnet= haiku="
+          check "sh economy" "$want" "$(scripts/team.sh --profile economy)"
+          check "ps economy" "$want" "$(ps -ModelProfile economy)"
+          want="args=$lead --model sonnet opus= sonnet= haiku="
+          check "sh pass-through" "$want" "$(scripts/team.sh --model sonnet)"
+          check "ps pass-through" "$want" "$(ps --model sonnet)"

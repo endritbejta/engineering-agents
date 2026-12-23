@@ -22,5 +22,19 @@ Why environment variables and not a settings file: tested with Claude Code
 2.1.352, `env` in `--settings` or `settings.json` does not change the model
 behind an agent's alias; only real environment variables do. See ADR-0005.
 
-Model IDs are for the Anthropic API. On Bedrock, Vertex or Foundry use that
-provider's model IDs. Update the IDs when new model generations ship.
+## Always the latest version
+
+Write a tier name (`opus`, `sonnet`, `haiku`, `fable`) as the model, not a
+version:
+
+    ANTHROPIC_DEFAULT_OPUS_MODEL=sonnet
+
+At launch the launcher asks Claude Code which model that tier currently means
+and uses it, so profiles need no edits when new models ship. The lookup takes
+about a second per tier and makes no API call. What counts as "current" depends
+on your Claude Code version and provider, so keep Claude Code up to date.
+
+To pin a version on purpose, write a full model ID instead.
+
+Without a profile nothing needs configuring: the agents name tiers too, and
+Claude Code picks the current model for each.
