@@ -93,22 +93,29 @@ Machines receive a new release only when the plugin `version` is bumped.
 Start a session led by the Technical Lead (recommended for real work):
 
 ```bash
-claude --agent engineering-team:technical-lead
+claude --agent engineering-team:technical-lead --effort high
 ```
+
+Include `--effort high`: Claude Code does not apply the lead's own effort
+setting to a main session, and it would run at medium. The launcher below adds
+it for you.
 
 ### Choosing models and effort
 
 Each agent has a default model and effort (table above), and the Technical
 Lead raises or lowers them per task. To change them for a whole session, use
 the launcher in your clone. It starts the lead, optionally loads a model
-profile, and passes every other argument to `claude`:
+profile, and passes every other argument to `claude`. It also starts parallel
+engineers' worktrees from your current commit
+([scripts/team-settings.json](scripts/team-settings.json)); if you pass your own
+`--settings`, include that setting:
 
 | Goal | macOS / Linux | Windows (PowerShell) |
 |---|---|---|
 | Defaults | `scripts/team.sh` | `.\scripts\team.ps1` |
 | Cheaper: Opus roles run on Sonnet | `scripts/team.sh --profile economy` | `.\scripts\team.ps1 -ModelProfile economy` |
 | Stronger: every role up one tier | `scripts/team.sh --profile max-quality` | `.\scripts\team.ps1 -ModelProfile max-quality` |
-| Override only the lead's own model/effort | `scripts/team.sh --model sonnet --effort xhigh` | `.\scripts\team.ps1 --model sonnet --effort xhigh` |
+| Override only the lead's own model/effort | `scripts/team.sh --model sonnet --effort medium` | `.\scripts\team.ps1 --model sonnet --effort medium` |
 
 Write your own profile as a `.env` file; see [profiles/README.md](profiles/README.md).
 Inside a session, `/model` and `/effort` change the lead's model and effort.
@@ -124,8 +131,16 @@ requests to the Technical Lead automatically, and you can ask for it by name
 /engineering-team:bug-investigation checkout fails with 500 when the cart is empty
 ```
 
-To make it the default agent in one repository, set `"agent":
-"engineering-team:technical-lead"` in that repository's `.claude/settings.json`.
+To make it the default in one repository, add this to that repository's
+`.claude/settings.json`. The last two settings do what the launcher does:
+
+```json
+{
+  "agent": "engineering-team:technical-lead",
+  "effortLevel": "high",
+  "worktree": { "baseRef": "head" }
+}
+```
 
 ### Make the team available to everyone in a repository
 
@@ -152,11 +167,24 @@ changes, production deployments and infrastructure changes, out-of-scope
 architectural changes, outward-facing actions and security-sensitive changes
 (full list: `autonomy-and-approvals.md` in the standards skill).
 
-Those are instructions. **Enforcement comes from your Claude Code permission
-settings,** and the plugin cannot change them: Claude Code ignores
-`permissionMode`, `hooks` and `mcpServers` in plugin agents. Nothing here
-enables unrestricted permissions. If you want an enforced boundary, add rules
-like these to `~/.claude/settings.json` (adapt to your tools):
+Those are instructions. **Enforcement comes from Claude Code's permission
+settings,** which the plugin cannot change.
+
+### Choose how much it may do alone
+
+Claude Code's permission modes work with the team as they are. Add one to the
+launcher, or press Shift+Tab during a session:
+
+| You want | Start with | Tested result for "fix the typo and commit" |
+|---|---|---|
+| A plan only | `scripts/team.sh --permission-mode plan` | Described the steps, changed nothing |
+| To approve each step | `scripts/team.sh --permission-mode manual` | Stopped at each edit and command that needs approval |
+| It to work alone | `scripts/team.sh --permission-mode auto` | Fixed and committed on a new branch |
+
+### Block what must never happen
+
+Add rules to `~/.claude/settings.json` and adapt them to your tools. `ask`
+always stops for your approval and `deny` always refuses, in every mode:
 
 ```json
 {
@@ -169,12 +197,31 @@ like these to `~/.claude/settings.json` (adapt to your tools):
       "Bash(kubectl delete *)"
     ],
     "deny": [
-      "Bash(git push --force *)",
-      "Bash(rm -rf /*)"
+      "Bash(git push --force*)",
+      "Bash(git push * --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * -f*)",
+      "Bash(git push * +*)"
     ]
   }
 }
 ```
+
+In tests these stopped `git push --force`, `git push origin main --force`,
+`-f`, `--force-with-lease` and `+main`. They match the text of a command, so
+another spelling can slip past: `git -C . push origin main --force` did. For
+branches that matter, also turn on **branch protection** on GitHub.
+
+On Windows without Git Bash, Claude uses the PowerShell tool instead of Bash, and
+`Bash(...)` rules do not apply to it. Repeat each rule as `PowerShell(...)`.
+
+### What the plugin records
+
+In team sessions, a hook writes each shell command an agent runs, and whether
+it succeeded, to a log in the session's temporary scratchpad folder. The lead
+uses it to check claims such as "tests passed". It never stores command output,
+and it hides values that look like secrets, on a best-effort basis. Other
+sessions are ignored. Details: [ADR-0006](docs/decisions/0006-hooks-for-evidence-and-reports.md).
 
 ## Repository layout
 
@@ -188,13 +235,17 @@ plugins/engineering-team/           the plugin
   skills/feature-development/
   skills/bug-investigation/
   skills/project-audit/
+  hooks/                            evidence log and report check
 profiles/                           model profiles (.env) for the launcher
 scripts/install.ps1, install.sh     install / update / status / uninstall
 scripts/team.ps1, team.sh           launch the team, optionally with a profile
+evals/                              behavior evals (run before a release)
+tests/                              free tests for the hook and launchers
+docs/ROADMAP.md                     what is done, in progress and next
 docs/team.md                        how the team works (start here)
 docs/architecture.md                design and trade-offs
 docs/decisions/                     ADRs for this repository
-.github/workflows/validate.yml      CI: validates manifests on every push
+.github/workflows/validate.yml      CI: manifests, hook and scripts on Linux, macOS, Windows
 CONTRIBUTING.md                     adding agents and skills, releasing
 CHANGELOG.md
 ```

@@ -14,6 +14,7 @@ How to change the engineering team and add to it. Read
 | Installation or launch | `scripts/*.ps1` **and** `scripts/*.sh` (keep them equivalent) |
 | Delegation, tiers, model routing | `.../engineering-standards/team.md` |
 | Model profiles | `profiles/*.env` |
+| The evidence log or report check | `plugins/engineering-team/hooks/team-hook.sh` **and** `team-hook.ps1` (same logic), with a case in `tests/hooks/run.py` |
 
 **One rule, one place.** Before adding an instruction, search for it. If it
 applies to more than one agent, it belongs in the standards, not in an agent.
@@ -86,14 +87,24 @@ instead of repeating them.
    ```bash
    claude plugin validate ./plugins/engineering-team --strict
    ```
-2. Test locally from your clone without touching your real config, e.g. with
+2. Run the free tests, then the behavior evals, which use your Claude account
+   (see [evals/README.md](evals/README.md)). No case may score lower than in the
+   last release:
+   ```bash
+   python3 tests/hooks/run.py sh -c && tests/launchers.sh
+   ```
+   ```bash
+   python3 evals/run.py
+   ```
+3. Update [docs/ROADMAP.md](docs/ROADMAP.md) with what was built and the evidence.
+4. Test locally from your clone without touching your real config, e.g. with
    a throwaway `CLAUDE_CONFIG_DIR`, then `scripts/install.sh --source <path>`.
-3. Bump `version` in `plugins/engineering-team/.claude-plugin/plugin.json`
+5. Bump `version` in `plugins/engineering-team/.claude-plugin/plugin.json`
    (semver: major for breaking behavior, minor for new agents/skills, patch
    for fixes). Installed machines receive changes only when it changes. Do not
    also set `version` in `marketplace.json`.
-4. Add a `CHANGELOG.md` entry.
-5. Merge to `main`, then tag: `claude plugin tag plugins/engineering-team`.
+6. Add a `CHANGELOG.md` entry.
+7. Merge to `main`, then tag: `claude plugin tag plugins/engineering-team`.
 
 ## Architectural changes
 

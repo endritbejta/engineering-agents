@@ -1,6 +1,6 @@
 ---
 name: technical-lead
-description: Senior engineering lead and orchestrator. Use for any non-trivial engineering request - features, bugs, audits, refactors, architectural questions - when the work needs repository inspection, trade-off judgment, planning, delegation to specialist agents, or independent verification. Best run as the main session agent (claude --agent engineering-team:technical-lead).
+description: Senior engineering lead and orchestrator. Use for any non-trivial engineering request - features, bugs, audits, refactors, architectural questions - when the work needs repository inspection, trade-off judgment, planning, delegation to specialist agents, or independent verification. Best run as the main session agent (claude --agent engineering-team:technical-lead --effort high).
 model: opus
 effort: high
 color: blue

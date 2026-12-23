@@ -17,14 +17,14 @@ jobs:
           node-version: 22
       - name: Install Claude Code
         # Pinned so validation only changes when we bump it deliberately.
-        run: npm install -g @anthropic-ai/claude-code@2.1.352
+        run: npm install -g @anthropic-ai/claude-code@2.1.357
       - name: Validate marketplace
         run: claude plugin validate . --strict
       - name: Validate plugin
         run: claude plugin validate ./plugins/engineering-team --strict
       - name: Check JSON manifests
         run: |
-          for f in .claude-plugin/marketplace.json plugins/*/.claude-plugin/plugin.json; do
+          for f in .claude-plugin/marketplace.json plugins/*/.claude-plugin/plugin.json plugins/*/hooks/hooks.json scripts/*.json; do
             node -e "JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8'))" "$f"
             echo "ok $f"
           done
@@ -39,32 +39,93 @@ jobs:
             if ($errors) { $errors | ForEach-Object { Write-Error "$($f.Name): $_" }; exit 1 }
             "ok $($f.Name)"
           }
-      - name: Create a stub claude for launcher tests
-        run: |
-          mkdir -p "$RUNNER_TEMP/stub"
-          cat > "$RUNNER_TEMP/stub/claude" <<'STUB'
-          #!/usr/bin/env bash
-          # Alias lookup: answer like `claude -p --model <alias> ... /cost`.
-          if [[ " $* " == *" /cost "* ]]; then
-            while [ "$1" != "--model" ]; do shift; done
-            echo "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-$2-latest\"}"
-            exit 0
-          fi
-          echo "args=$* opus=${ANTHROPIC_DEFAULT_OPUS_MODEL:-} sonnet=${ANTHROPIC_DEFAULT_SONNET_MODEL:-} haiku=${ANTHROPIC_DEFAULT_HAIKU_MODEL:-}"
-          STUB
-          chmod +x "$RUNNER_TEMP/stub/claude"
-          echo "$RUNNER_TEMP/stub" >> "$GITHUB_PATH"
       - name: Test launchers (bash and PowerShell behave the same)
+        run: tests/launchers.sh
+
+  # The hook must work with sh, with Git Bash, and on Windows without Git Bash.
+  hooks:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-latest, expect: sh }
+          - { name: macOS, os: macos-latest, expect: sh }
+          - { name: Windows with Git Bash, os: windows-latest, expect: sh }
+          - { name: Windows without Git Bash, os: windows-latest, expect: powershell }
+    name: Hooks on ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code@2.1.357
+      - name: Hook logic (sh)
+        if: runner.os != 'Windows'
+        run: python tests/hooks/run.py sh -c
+      - name: Hook logic (Git Bash)
+        if: runner.os == 'Windows' && matrix.expect == 'sh'
+        shell: cmd
+        run: python tests/hooks/run.py "C:\Program Files\Git\bin\bash.exe" -c
+      - name: Hook logic (Windows PowerShell 5.1)
+        if: matrix.expect == 'powershell'
+        shell: cmd
+        run: python tests/hooks/run.py powershell.exe -NoProfile -Command
+      - name: Hook logic (PowerShell 7)
+        if: matrix.expect == 'powershell'
+        shell: cmd
+        run: python tests/hooks/run.py pwsh.exe -NoProfile -Command
+      - name: Remove Git Bash and restore Windows' default script policy
+        if: matrix.expect == 'powershell'
+        shell: pwsh
         run: |
-          lead="--agent engineering-team:technical-lead"
-          check() { if [ "$2" = "$3" ]; then echo "ok $1"; else printf 'FAIL %s\n want: %s\n got:  %s\n' "$1" "$2" "$3"; exit 1; fi; }
-          ps() { pwsh -NoProfile -File scripts/team.ps1 "$@"; }
-          want="args=$lead --effort high opus= sonnet=claude-opus-latest haiku=claude-sonnet-latest"
-          check "sh max-quality" "$want" "$(scripts/team.sh --profile max-quality --effort high)"
-          check "ps max-quality" "$want" "$(ps -ModelProfile max-quality --effort high)"
-          want="args=$lead opus=claude-sonnet-latest sonnet= haiku="
-          check "sh economy" "$want" "$(scripts/team.sh --profile economy)"
-          check "ps economy" "$want" "$(ps -ModelProfile economy)"
-          want="args=$lead --model sonnet opus= sonnet= haiku="
-          check "sh pass-through" "$want" "$(scripts/team.sh --model sonnet)"
-          check "ps pass-through" "$want" "$(ps --model sonnet)"
+          Get-ChildItem 'C:\Program Files\Git' -Recurse -Include bash.exe, sh.exe, git-bash.exe -ErrorAction SilentlyContinue | Remove-Item -Force
+          foreach ($e in 'powershell', 'pwsh') { & $e -NoProfile -Command 'Set-ExecutionPolicy Restricted -Scope LocalMachine -Force' }
+          exit 0
+      - name: Claude Code starts the hook
+        if: runner.os != 'Windows'
+        run: python tests/hooks/wiring.py ${{ matrix.expect }}
+      - name: Claude Code starts the hook (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: python tests/hooks/wiring.py ${{ matrix.expect }}
+
+  windows-scripts:
+    name: PowerShell scripts on Windows
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        exe: [powershell, pwsh]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code@2.1.357
+      - name: install.ps1 - install, status, update, uninstall
+        shell: cmd
+        run: |
+          set RUN=${{ matrix.exe }} -NoProfile -ExecutionPolicy Bypass -File scripts\install.ps1
+          %RUN% -Source "%CD%" || exit /b 1
+          %RUN% -Action status || exit /b 1
+          %RUN% -Action update || exit /b 1
+          %RUN% -Action uninstall || exit /b 1
+          %RUN% -Action status && exit /b 1
+          exit /b 0
+      - name: team.ps1 - passes its arguments on
+        shell: cmd
+        run: |
+          mkdir stub
+          echo @echo args=%%* opus=%%ANTHROPIC_DEFAULT_OPUS_MODEL%%> stub\claude.cmd
+          set PATH=%CD%\stub;%PATH%
+          echo ANTHROPIC_DEFAULT_OPUS_MODEL=pinned> my.env
+          ${{ matrix.exe }} -NoProfile -ExecutionPolicy Bypass -File scripts\team.ps1 -ModelProfile my.env --model sonnet > out.txt
+          type out.txt
+          findstr /C:"--agent engineering-team:technical-lead --effort high --settings" out.txt || exit /b 1
+          findstr /C:"--model sonnet opus=pinned" out.txt || exit /b 1

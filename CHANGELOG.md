@@ -4,13 +4,23 @@ All notable changes to the `engineering-team` plugin. Versions follow
 [semantic versioning](https://semver.org/) and match `version` in
 `plugins/engineering-team/.claude-plugin/plugin.json`.
 
-## Unreleased
+## 0.3.0 - 2026-12-23
 
-Repository tooling only; the plugin itself is unchanged, so no version bump.
+Trust: two defects fixed, claims can be checked, and behavior is tested.
 
+- Fixed: the lead ran at medium effort when started as the main session. The
+  launchers and the documented command now use high.
+- Fixed: engineers in isolated worktrees could start without your unpushed
+  commits. The launchers set the right base, and briefs name the base commit.
+- New hook: records the commands team agents run and whether they succeeded,
+  and sends a specialist back once if its report is incomplete (ADR-0006).
+- New behavior evals (`evals/`) and free tests for the hook and launchers.
+- CI now covers Linux, macOS and Windows, with and without Git Bash, and runs
+  both PowerShell scripts on Windows.
+- README: permission modes, and corrected rules. The earlier example did not
+  stop `git push origin main --force`.
 - Profiles name tiers (`opus`, `sonnet`) instead of model versions; the
   launcher looks up the current model at start.
-- CI runs both launchers against a stub `claude`.
 
 ## 0.2.0 - 2026-12-18
 

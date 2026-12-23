@@ -7,11 +7,12 @@
 #   scripts/team.sh                                   # agent defaults
 #   scripts/team.sh --profile economy                 # profiles/economy.env
 #   scripts/team.sh --profile max-quality --effort xhigh
-#   scripts/team.sh --model sonnet --effort high      # override the lead only
+#   scripts/team.sh --model sonnet --effort medium    # override the lead only
 set -euo pipefail
 
 AGENT="engineering-team:technical-lead"
-PROFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../profiles" && pwd)"
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROFILES_DIR="$SCRIPTS_DIR/../profiles"
 ALLOWED='^(ANTHROPIC_DEFAULT_(OPUS|SONNET|HAIKU|FABLE)_MODEL|CLAUDE_CODE_SUBAGENT_MODEL|CLAUDE_CODE_SUBAGENT_MODEL_FORCE|CLAUDE_CODE_SUBAGENT_EFFORT|CLAUDE_CODE_EFFORT_LEVEL)$'
 
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -76,4 +77,19 @@ if [ -n "$profile" ]; then
   echo "==> Profile: $profile" >&2
 fi
 
-exec claude --agent "$AGENT" "$@"
+# Defaults that Claude Code does not take from the agent file when it runs as the
+# main session. Each is skipped when you pass the same option yourself.
+#   --effort high                  otherwise the lead runs at medium
+#   --settings team-settings.json  parallel engineers' worktrees start from your
+#                                  current commit, not the remote default branch
+effort=(--effort high)
+settings=(--settings "$SCRIPTS_DIR/team-settings.json")
+for arg in "$@"; do
+  case "$arg" in
+    --) break ;;
+    --effort|--effort=*) effort=() ;;
+    --settings|--settings=*) settings=() ;;
+  esac
+done
+
+exec claude --agent "$AGENT" ${effort[@]+"${effort[@]}"} ${settings[@]+"${settings[@]}"} "$@"

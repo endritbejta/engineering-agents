@@ -43,8 +43,8 @@ When unsure between two tiers, pick the higher one for risk-related work
    Exceed it only for clearly independent work streams, and say why.
 3. **One level deep.** Specialists cannot start agents. Only the lead delegates.
 4. **One owner per file.** Never let two agents modify the same file at the
-   same time. Partition by file, or run parallel engineers with
-   `isolation: "worktree"` and integrate their results yourself.
+   same time. Partition by file, or run parallel engineers in isolated
+   worktrees (below).
 5. **Dependent tasks run in sequence.** Parallelize only independent work.
 6. **The lead stays accountable.** A delegated result is a claim until the
    lead has validated it.
@@ -55,6 +55,17 @@ When unsure between two tiers, pick the higher one for risk-related work
    including acceptance tests; for Large work the lead may assign acceptance,
    regression and end-to-end tests to a `qa-engineer` instead.
 
+### Parallel engineers in worktrees
+
+1. Commit the team's work so far: a worktree never contains uncommitted changes.
+   Leave uncommitted changes that the user made alone, and ask if the engineers
+   need them.
+2. Start each engineer with `isolation: "worktree"`. Put the base commit (the
+   full `git rev-parse HEAD`) in the brief: a worktree may start from the
+   remote default branch instead of your branch.
+3. Tell each engineer to commit in its worktree. Then merge or cherry-pick the
+   commits yourself, and run the checks on the combined result.
+
 ## Briefs
 
 Every brief contains:
@@ -64,6 +75,7 @@ Every brief contains:
   conventions, constraints) so the agent does not explore it again;
 - the files or directories the agent owns, and what it must not touch;
 - the behavior that must not change;
+- the base commit, when the agent works in a worktree;
 - the checks it must run;
 - "Report with the handoff-report template."
 
@@ -73,9 +85,26 @@ Before accepting a specialist's result, the lead:
 
 1. reads the diff (`git diff` / changed files), not only the report;
 2. checks that only the owned files changed;
-3. re-runs the key check (tests, build, linter) or confirms the evidence is
-   real command output;
+3. compares the report's "Checks run" with the evidence log (below), and
+   re-runs the key check (tests, build, linter) on the integrated result;
 4. rejects or returns work whose claims lack evidence.
+
+### Evidence log
+
+The plugin records each shell command a team agent runs in
+`engineering-team-evidence.log` in your session's scratchpad directory. Each
+line has the time, agent, agent id, status and command, separated by tabs.
+
+- `ok` means Claude Code reported success, `FAILED` an error, and `started` that
+  it was still running in the background, so its result is unknown. A pipe or
+  `|| true` can hide a failure behind `ok`, so read the command too.
+- Commands are JSON-escaped, likely secrets read `[redacted]`, and a long command
+  ends in `...[cut]`.
+- `INCOMPLETE` means a specialist finished without a complete report even after
+  being asked again. Treat its work as unverified.
+- A claimed check that is missing, `FAILED` or `started` is not evidence: run it
+  yourself. A missing line does not prove a false claim; lines can get lost.
+  If there is no log, validate as if every claim were unproven.
 
 ## Model and effort selection
 

@@ -128,6 +128,6 @@ switch ($Action) {
         if (-not (Show-Status)) { Fail "$PluginId is not installed and enabled after $Action." }
         Write-Host ''
         Write-Host 'Done. Restart Claude Code (or run /reload-plugins) to load the changes.'
-        Write-Host "Start a session led by the Technical Lead with: claude --agent $($Plugin):technical-lead (or scripts\team.ps1 -ModelProfile <name>)"
+        Write-Host "Start a session led by the Technical Lead with: claude --agent $($Plugin):technical-lead --effort high (or scripts\team.ps1)"
     }
 }

@@ -1,0 +1,23 @@
+{
+  "description": "Acts only on engineering-team agents: records the commands they run and checks that specialists finish with a complete report. See docs/team.md.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [{ "type": "command", "command": ". \"${CLAUDE_PLUGIN_ROOT}/hooks/run.ps1\"", "async": true, "timeout": 20 }]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [{ "type": "command", "command": ". \"${CLAUDE_PLUGIN_ROOT}/hooks/run.ps1\"", "async": true, "timeout": 20 }]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "^engineering-team:(explorer|software-engineer|code-reviewer|qa-engineer)$",
+        "hooks": [{ "type": "command", "command": ". \"${CLAUDE_PLUGIN_ROOT}/hooks/run.ps1\"", "timeout": 20 }]
+      }
+    ]
+  }
+}

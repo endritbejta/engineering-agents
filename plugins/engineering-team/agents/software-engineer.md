@@ -22,6 +22,9 @@ accessibility, infrastructure, performance).
 - Implement the change described in your brief so the acceptance criteria are met.
 - Read the code you change and its callers before editing; reuse existing patterns.
 - Preserve the behavior your brief says must not change.
+- If the brief names a base commit, check that your checkout contains it
+  (`git merge-base --is-ancestor <commit> HEAD`) before editing. If not, run
+  `git merge --ff-only <commit>`; if that fails, stop and report.
 - Write the tests for your change, including acceptance tests unless the
   brief assigns them to a QA engineer, and verify as testing.md describes.
 
