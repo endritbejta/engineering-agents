@@ -9,7 +9,7 @@ A Claude Code plugin marketplace: Markdown agents and skills, shell and PowerShe
 - `python3 tests/checkpoint.py sh` - checkpoint tests, free
 - `tests/launchers.sh` - launcher tests, free; skips `team.ps1` without `pwsh`
 - `./scripts/install.sh status` - installed plugin version
-- `python3 evals/run.py` - behavior evals (not verified: uses your Claude account, about $13 for the full set)
+- `python3 evals/run.py` - behavior evals (not verified: uses your Claude account, about $14 for the full set)
 
 ## Conventions
 - Keep each `.sh` and `.ps1` pair equivalent: scripts, checkpoint and hook.
