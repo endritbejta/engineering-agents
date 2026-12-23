@@ -114,7 +114,11 @@ jobs:
           foreach ($e in 'powershell', 'pwsh') { & $e -NoProfile -Command 'Set-ExecutionPolicy Restricted -Scope LocalMachine -Force' }
           exit 0
       - name: Claude Code starts the hook
-        shell: ${{ runner.os == 'Windows' && 'cmd' || 'bash' }}
+        if: runner.os != 'Windows'
+        run: python tests/hooks/wiring.py ${{ matrix.expect }}
+      - name: Claude Code starts the hook (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
         run: python tests/hooks/wiring.py ${{ matrix.expect }}
 
   windows-scripts:
