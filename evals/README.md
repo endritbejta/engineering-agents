@@ -29,7 +29,7 @@ no model grades another.
 
 **When to run:** before each release, and after changing an agent, `team.md` or a
 workflow. Not on every push: it uses your Claude account. The full set (13
-cases, 3 runs each) cost about COST at list prices on 2026-12-23. `--max-usd` caps
+cases, 3 runs each) cost about $12 at list prices on 2026-12-23. `--max-usd` caps
 each run, and `--case` and `--runs` narrow it down.
 
 **Compare versions:** `--root <checkout>` tests another version with the same cases.
