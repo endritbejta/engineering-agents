@@ -21,7 +21,8 @@ failed = 0
 def run(data):
     command = HOOKS[data["hook_event_name"]][0]["hooks"][0]["command"].replace("${CLAUDE_PLUGIN_ROOT}", str(PLUGIN).replace("\\", "/"))
     # Compact JSON with raw UTF-8, as Claude Code writes it.
-    p = subprocess.run([*SHELL, command], input=json.dumps(data, separators=(",", ":"), ensure_ascii=False).encode(), capture_output=True)
+    env = dict(os.environ, CLAUDE_PLUGIN_ROOT=str(PLUGIN))
+    p = subprocess.run([*SHELL, command], env=env, input=json.dumps(data, separators=(",", ":"), ensure_ascii=False).encode(), capture_output=True)
     return p.returncode, p.stdout.decode(errors="replace").strip(), p.stderr.decode(errors="replace").strip()
 
 

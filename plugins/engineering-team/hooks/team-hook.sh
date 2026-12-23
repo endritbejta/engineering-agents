@@ -1,6 +1,5 @@
-# Hook for the engineering-team agents. Sourced by sh (macOS, Linux) and by Git
-# Bash; team-hook.ps1 is the same logic for Windows without Git Bash. hooks.json
-# uses `. "<path>/team-hook"` because that line is valid in both shells.
+# Hook for the engineering-team agents, for sh (macOS, Linux) and Git Bash.
+# team-hook.ps1 is the same logic for Windows without Git Bash; run.ps1 picks.
 #
 # - After each shell command of a team agent: add one line to the evidence log.
 #   Never the output; likely secrets in the command are redacted.

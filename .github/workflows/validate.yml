@@ -17,7 +17,7 @@ jobs:
           node-version: 22
       - name: Install Claude Code
         # Pinned so validation only changes when we bump it deliberately.
-        run: npm install -g @anthropic-ai/claude-code@2.1.352
+        run: npm install -g @anthropic-ai/claude-code@2.1.357
       - name: Validate marketplace
         run: claude plugin validate . --strict
       - name: Validate plugin

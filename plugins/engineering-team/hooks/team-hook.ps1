@@ -1,5 +1,5 @@
 # Windows version of team-hook, used when Git Bash is not installed. Keep the
-# logic the same as team-hook; tests/hooks runs both against the same cases.
+# logic the same as team-hook.sh; tests/hooks runs both against the same cases.
 # Works in Windows PowerShell 5.1 and PowerShell 7. Fails open.
 try {
     $reader = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), (New-Object System.Text.UTF8Encoding($false)))

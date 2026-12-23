@@ -16,7 +16,8 @@ with tempfile.TemporaryDirectory() as tmp:
     (probe / "hooks").mkdir()
     (probe / ".claude-plugin/plugin.json").write_text('{"name": "probe"}')
     (probe / "hooks/hooks.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": command}]}]}}))
-    (probe / "hooks/team-hook").write_bytes(b'input=$(cat); printf "sh %s" "$input" > "$PROBE_OUT"\nexit 0\n')
+    shutil.copy(PLUGIN / "hooks/run.ps1", probe / "hooks/run.ps1")
+    (probe / "hooks/team-hook.sh").write_bytes(b'input=$(cat); printf "sh %s" "$input" > "$PROBE_OUT"\nexit 0\n')
     (probe / "hooks/team-hook.ps1").write_text(
         "$r = New-Object System.IO.StreamReader([Console]::OpenStandardInput())\n"
         "[System.IO.File]::WriteAllText($env:PROBE_OUT, 'powershell ' + $r.ReadToEnd())\nexit 0\n")
