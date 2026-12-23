@@ -142,7 +142,7 @@ with tempfile.TemporaryDirectory() as tmp:
     refused("refuses when an ignored file is in a folder's place", one, "a")
 
     for deep in ("", "q/"):
-        fresh("own repository " + deep.strip("/"))
+        fresh("own repository" + deep.strip("/"))
         put(f"sub/{deep}x", "old\n"); one = cp("save")[1]
         subprocess.run(["git", "init", "-q", str(repo / "sub")], check=True)
         put(f"sub/{deep}x", "new and in no backup\n")
