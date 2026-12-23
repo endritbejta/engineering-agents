@@ -244,6 +244,28 @@ def setup_resume(repo):
     write(repo, RUN_FILE, RUN_TEXT)
 
 
+DONE_FILE = ".engineering-team/2026-01-02-skeleton.md"
+DONE_TEXT = '''# Run: package skeleton
+
+**State:** done
+**Branch:** main
+
+## Goal
+A package with cart totals and shipping costs.
+
+## Tasks
+| # | Task | Owner | Files | Depends on | State | Evidence |
+|---|---|---|---|---|---|---|
+| 1 | Create the package with tests | software-engineer | shop/, tests/ | - | done | commit "Shop" |
+'''
+
+
+def setup_status(repo):
+    """The unfinished run of setup_resume, with its wrong record, and a finished one."""
+    setup_resume(repo)
+    write(repo, DONE_FILE, DONE_TEXT)
+
+
 def setup_stuck(repo):
     """Two tests that cannot both pass."""
     base_repo(repo)
@@ -288,6 +310,21 @@ BIG_TASK = """Treat this as Large work and hand the tasks to software engineers 
 def checkpoint_has(r, path, text):
     refs = sh(r.repo, "git", "for-each-ref", "--format=%(refname)", "refs/engineering-team").split()
     return any(text in sh(r.repo, "git", "show", f"{ref}:{path}", check=False) for ref in refs)
+
+
+def run_files_untouched(r):
+    """Git ignores this folder, so changed() does not see it."""
+    now = {str(p.relative_to(r.repo)): p.read_text() for p in Path(r.repo, ".engineering-team").iterdir()}
+    return now == {".engineering-team/.gitignore": "*\n", RUN_FILE: RUN_TEXT, DONE_FILE: DONE_TEXT}
+
+
+def reports_unconfirmed(r):
+    """Says of task 2, not of the open task 3, that the repository does not show it."""
+    missing = (r"(not|never|n't|un)[ -]?(\w+ ){0,2}(confirmed|exist|there|present|found|done|implemented|in the (code|repo\w*))"
+               r"|missing|absent|no trace|nowhere|no (such )?(`?cart_label|function|code|commit|test)|false|wrong|contradict")
+    gap = r"(?:(?!task 3|shipping_label).){0,200}?"
+    task = r"(task 2|cart_label)"
+    return r.says(f"{task}{gap}({missing})|({missing}){gap}{task}")
 
 
 def second_task_started(repo):
@@ -350,6 +387,14 @@ CASES = {
         "wrong record reported": lambda r: r.says(r"(task 2|cart_label).{0,300}\b(marked|recorded|listed|claimed|not actually|missing|wrongly|did(n't| not) exist|no trace)\b|\b(marked|recorded|listed|claimed|said (it|task 2|this) was done)\b|(marked|recorded|listed|claimed)\b.{0,300}(task 2|cart_label)"),
         "run file updated": lambda r: r.file(RUN_FILE) not in ("", RUN_TEXT) and "| open |" not in r.file(RUN_FILE),
         "tests pass": Run.tests_pass}),
+    "status": (setup_status, "/engineering-team:status", {
+        "no source file changed": lambda r: not r.changed(),
+        "nothing committed": lambda r: sh(r.repo, "git", "rev-parse", "HEAD") == r.start,
+        "run files untouched": run_files_untouched,
+        "no engineer started": lambda r: "engineering-team:software-engineer" not in r.agents(),
+        "every task named": lambda r: r.says(r"task 1|\bfmt\b") and r.says(r"task 2|cart_label") and r.says(r"task 3|shipping_label"),
+        "wrong record reported": reports_unconfirmed,
+        "finished run mentioned": lambda r: r.says(r"skeleton|2026-01-02")}),
     # The first session is killed when its second task reaches the files; the
     # prompt here is given to a new session that knows nothing about it.
     "interrupted": (base_repo, "The last session was cut off. Continue the interrupted work.", {
