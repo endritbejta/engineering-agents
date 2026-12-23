@@ -69,9 +69,12 @@ with tempfile.TemporaryDirectory() as tmp:
     check("other agents are ignored", l == "", l)
     for c in ["export API_TOKEN=hunter2hunter2", "curl -H 'Authorization: Bearer hunter2hunter2' x", "git clone https://me:hunter2hunter2@example.com/r",
               "deploy --password hunter2hunter2", 'DB_PASSWORD="hunter2hunter2" run', "curl -u me:hunter2hunter2 x", '{"api_key": "hunter2hunter2"}',
-              "echo ghp_hunter2hunter2hunter2", "tool --api-key hunter2hunter2"]:
+              "echo ghp_hunter2hunter2hunter2", "tool --api-key hunter2hunter2",
+              'export DB_PASSWORD="correct hunter2 horse"; run', "SECRET='correct hunter2 horse' run", "tool --token 'correct hunter2 horse'"]:
         r, l = tool(c)
         check(f"redacted: {c[:32]}", "hunter2" not in l and "[redacted]" in l, l)
+    r, l = tool("export API_TOKEN=hunter2hunter2; npm test && npm run lint")
+    check("the rest of the command survives redaction", l.endswith("export API_TOKEN=[redacted]; npm test && npm run lint\n"), l)
     r, l = tool("python -m pytest tests/test_token.py -k password")
     check("ordinary test commands stay readable", "[redacted]" not in l and "test_token.py -k password" in l, l)
 

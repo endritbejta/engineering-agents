@@ -12,14 +12,16 @@ try {
         return $null
     }
 
+    # Best effort: hides values that look like secrets.
     function Hide-Secret([string]$Text) {
-        $q = '(?:["''])?'
+        $name = '[A-Za-z0-9_-]*(?:token|secret|passwo?r?d|api[_-]?key|access[_-]?key|private[_-]?key|credential)[A-Za-z0-9_-]*'
+        $value = '(?:"[^"]*"|''[^'']*''|[^\s"''\\;|&\[\]][^\s"''\\;|&]*)'
         $Text = $Text -replace '(://[^/:@ ]*:)[^@ ]+@', '$1[redacted]@'
         $Text = $Text -replace '(bearer|basic) +[A-Za-z0-9._~+/=-]{8,}', '$1 [redacted]'
         $Text = $Text -creplace '(gh[pousr]_|github_pat_|glpat-|sk-|xox[a-z]-|AKIA|ASIA|eyJ)[A-Za-z0-9_.-]{8,}', '[redacted]'
-        $Text = $Text -replace "([A-Za-z0-9_-]*(?:token|secret|passwo?r?d|api[_-]?key|access[_-]?key|credential)[A-Za-z0-9_-]*$q[=:] *$q)[^ `"'\\]+", '$1[redacted]'
-        $Text = $Text -replace "(--?[A-Za-z0-9-]*(?:token|secret|passwo?r?d|key) +$q)[^ `"'\\]+", '$1[redacted]'
-        return $Text -replace "(-u +$q[^ :`"'\\]+:)[^ `"'\\]+", '$1[redacted]'
+        $Text = $Text -replace "($name[`"']?[=:] *)$value", '$1[redacted]'
+        $Text = $Text -replace "(--?$name +)$value", '$1[redacted]'
+        return $Text -replace '(-u +["'']?[^ :"''\\]+:)[^ "''\\;|&]+', '$1[redacted]'
     }
 
     function Add-Record([string]$Status, [string]$Text) {

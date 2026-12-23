@@ -19,7 +19,7 @@
 .EXAMPLE
     ./scripts/team.ps1 -ModelProfile max-quality --effort xhigh
 .EXAMPLE
-    ./scripts/team.ps1 --model sonnet --effort high
+    ./scripts/team.ps1 --model sonnet --effort medium
 #>
 # No param() block on purpose: arguments are parsed by hand so that claude
 # flags such as --model are passed through instead of binding to a parameter.
@@ -100,5 +100,15 @@ if ($modelProfile) {
     [Console]::Error.WriteLine("==> Profile: $modelProfile")
 }
 
-& claude --agent $Agent @rest
+# Defaults that Claude Code does not take from the agent file when it runs as the
+# main session. Each is skipped when you pass the same option yourself.
+#   --effort high                  otherwise the lead runs at medium
+#   --settings team-settings.json  parallel engineers' worktrees start from your
+#                                  current commit, not the remote default branch
+$defaults = @()
+$options = @(foreach ($a in $rest) { if ("$a" -eq '--') { break }; "$a" })
+if (-not ($options -match '^--effort(=|$)')) { $defaults += '--effort', 'high' }
+if (-not ($options -match '^--settings(=|$)')) { $defaults += '--settings', (Join-Path $PSScriptRoot 'team-settings.json') }
+
+& claude --agent $Agent @defaults @rest
 exit $LASTEXITCODE

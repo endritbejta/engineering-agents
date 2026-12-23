@@ -35,8 +35,8 @@ Verified facts (docs and tests on Claude Code 2.1.352):
 4. **Agent variants per model** (`reviewer-opus`) - duplication.
 
 ## Consequences
-Profiles change whole tiers, not single agents. Effort cannot be observed in
-output, so it is verified by configuration review only.
+Profiles change whole tiers, not single agents. Effort is
+not shown in normal output (see the 0.3.0 update below for how to check it).
 
 ## Update 2026-12-23: profiles name tiers, not versions
 Profiles first held full model IDs and went stale when Opus 5.6 shipped.
@@ -46,3 +46,8 @@ at start. It reads the model from the init message of
 `claude -p --model <tier> ... /cost`, a local command that makes no API call.
 If a future Claude Code changes that output, the launcher stops with an error;
 a full model ID in the profile still works.
+
+## Update 2026-12-23 (0.3.0): the lead's effort
+Hook input shows the model and effort in use. It showed that specialists get
+their configured effort, but a main session ignores the lead's `effort: high` and
+runs at medium. The launchers therefore pass `--effort high` unless you set one.

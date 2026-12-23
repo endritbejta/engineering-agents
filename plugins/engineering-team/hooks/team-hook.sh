@@ -16,14 +16,21 @@ field() {
   printf '%s' "$input" | tr '\n' ' ' | LC_ALL=C sed -n -E 's/.*"'"$1"'":"(([^"\\]|\\.)*)".*/\1/p'
 }
 
+# Best effort: hides values that look like secrets. Double quotes are still
+# escaped here (\"). A quoted value is hidden up to its closing quote, an
+# unquoted one up to the next space or shell separator.
 redact() {
+  name='[A-Za-z0-9_-]*([Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Pp][Aa][Ss][Ss][Ww][Oo]?[Rr]?[Dd]|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Aa][Cc][Cc][Ee][Ss][Ss][_-]?[Kk][Ee][Yy]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee][_-]?[Kk][Ee][Yy]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll])[A-Za-z0-9_-]*'
+  assign="($name(\\\\?[\"'])?[=:] *)" # NAME=value, "name": "value"
+  flag="(--?$name +)"                 # --name value
+  bare="[^] \"'\\\\;|&[][^ \"'\\\\;|&]*"
   LC_ALL=C sed -E \
     -e 's#(://[^/:@ ]*:)[^@ ]+@#\1[redacted]@#g' \
     -e 's/([Bb][Ee][Aa][Rr][Ee][Rr]|[Bb][Aa][Ss][Ii][Cc]) +[A-Za-z0-9._~+\/=-]{8,}/\1 [redacted]/g' \
     -e 's/(gh[pousr]_|github_pat_|glpat-|sk-|xox[a-z]-|AKIA|ASIA|eyJ)[A-Za-z0-9_.-]{8,}/[redacted]/g' \
-    -e 's/([A-Za-z0-9_-]*([Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Pp][Aa][Ss][Ss][Ww][Oo]?[Rr]?[Dd]|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Aa][Cc][Cc][Ee][Ss][Ss][_-]?[Kk][Ee][Yy]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll])[A-Za-z0-9_-]*(\\?["'"'"'])?[=:] *(\\?["'"'"'])?)[^ "'"'"'\\]+/\1[redacted]/g' \
-    -e 's/(--?[A-Za-z0-9-]*([Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Pp][Aa][Ss][Ss][Ww][Oo]?[Rr]?[Dd]|[Kk][Ee][Yy]) +(\\?["'"'"'])?)[^ "'"'"'\\]+/\1[redacted]/g' \
-    -e 's/(-u +(\\?["'"'"'])?[^ :"'"'"'\\]+:)[^ "'"'"'\\]+/\1[redacted]/g'
+    -e "s/$assign\\\\\"[^\"]*\"/\\1[redacted]/g" -e "s/$assign'[^']*'/\\1[redacted]/g" -e "s/$assign$bare/\\1[redacted]/g" \
+    -e "s/$flag\\\\\"[^\"]*\"/\\1[redacted]/g" -e "s/$flag'[^']*'/\\1[redacted]/g" -e "s/$flag$bare/\\1[redacted]/g" \
+    -e "s/(-u +(\\\\?[\"'])?[^ :\"'\\\\]+:)[^ \"'\\\\;|&]+/\\1[redacted]/g"
 }
 
 record() { # status, text

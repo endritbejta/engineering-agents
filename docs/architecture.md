@@ -41,6 +41,7 @@ engineering-agents/                       # Git repo = plugin marketplace
 │       │   ├── software-engineer.md      #   implementation
 │       │   ├── code-reviewer.md          #   read-only review
 │       │   └── qa-engineer.md            #   tests and verification
+│       ├── hooks/                        # evidence log, report check (ADR-0006)
 │       └── skills/
 │           ├── engineering-standards/    # single source of truth for rules
 │           │   ├── SKILL.md              #   precedence, rules, definition of done, index
@@ -83,7 +84,7 @@ agent with one edit.
 Two supported modes:
 
 1. **As the main session agent** (recommended for real work):
-   `claude --agent engineering-team:technical-lead`. The lead talks to the
+   `scripts/team.*` or `claude --agent engineering-team:technical-lead --effort high`. The lead talks to the
    user directly, and its delegations are first-level subagents.
 2. **As a subagent**: the default Claude session delegates to it
    automatically for non-trivial engineering requests, based on its
@@ -160,9 +161,8 @@ it to load the skill with the Skill tool first. Both modes were tested.
   one plugin; split later if needed (the marketplace already supports it).
 - **Agent teams.** Experimental; revisit when stable (ADR-0003).
 - **Enforcement hooks** (e.g. a PreToolUse hook blocking `git push --force`).
-  Useful, but a hook needs a cross-platform script runtime and can surprise
-  users across all their projects. Deferred; the user's permission settings
-  cover it today.
+  The user's permission rules already do this and hold in every mode. The one
+  hook we ship records evidence and checks reports; it blocks no tool (ADR-0006).
 
 ## 4. Trade-offs and limitations
 
@@ -174,5 +174,5 @@ it to load the skill with the Skill tool first. Both modes were tested.
   which is longer to type but avoids collisions with project skills.
 - The team's output quality depends on the target repository having
   discoverable conventions; for repos without them, run `project-audit` first.
-- The PowerShell scripts (`install.ps1`, `team.ps1`) have been reviewed but
-  not executed; the bash equivalents were exercised end to end.
+- The evidence log shows what ran and its exit code, not whether that was the
+  right check. The lead still re-runs the key check.
