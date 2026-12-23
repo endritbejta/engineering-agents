@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Continue' # 5.1 turns git's stderr into errors otherwi
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 [Console]::OutputEncoding = $utf8
 foreach ($name in 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX', 'GIT_OBJECT_DIRECTORY', 'GIT_LITERAL_PATHSPECS') {
-    [Environment]::SetEnvironmentVariable($name, $null, 'Process')
+    Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue # setting $null leaves it empty in PowerShell 7
 }
 
 $refs = 'refs/engineering-team/checkpoints'
