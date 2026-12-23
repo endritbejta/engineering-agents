@@ -23,6 +23,9 @@ Only list checks that were actually run. State plainly what was not verified and
 ## Decisions
 Significant choices and their reasons (link ADRs).
 
+## Project knowledge
+Entries this change made wrong and proposed additions (knowledge.md).
+
 ## Risks, limitations and follow-ups
 Open issues, known limitations, things noticed outside scope, technical debt.
 

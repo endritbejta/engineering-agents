@@ -17,6 +17,7 @@ The `engineering-team` plugin provides:
 | Skill | `feature-development`, `bug-investigation`, `project-audit` | Procedures, scaled to task complexity | - |
 | Skill | `plan`, `status` | Save a plan without building it; see where saved plans stand | - |
 | Skill | `checkpoint` | Snapshots of your files, including uncommitted ones | - |
+| Skill | `onboard` | Propose a short `CLAUDE.md` with tried commands, or a small update to yours | - |
 
 All names are prefixed `engineering-team:` (e.g. `/engineering-team:project-audit`).
 
@@ -128,6 +129,7 @@ requests to the Technical Lead automatically, and you can ask for it by name
 ("use the technical-lead agent to ..."). Run workflows directly:
 
 ```text
+/engineering-team:onboard
 /engineering-team:project-audit
 /engineering-team:feature-development add CSV export to the reports page
 /engineering-team:bug-investigation checkout fails with 500 when the cart is empty
@@ -182,6 +184,12 @@ This records the marketplace and plugin in the repository's committed
 The team reads each repository's own `CLAUDE.md` and `.claude/rules/`. Put
 the stack, commands and conventions of that project there; the team's
 generic standards stay in this repo.
+
+`/engineering-team:onboard` writes that file for you: it reads the repository,
+runs each command before listing it (or marks it not verified), and shows the
+text. Nothing is written until you say yes. If you already have a `CLAUDE.md`,
+you get a small diff instead. After larger tasks the lead checks the file and
+tells you which entries the change made wrong, with a suggested fix.
 
 ## Permissions and safety
 
@@ -259,7 +267,7 @@ plugins/engineering-team/           the plugin
   skills/feature-development/
   skills/bug-investigation/
   skills/project-audit/
-  skills/plan/, status/, checkpoint/
+  skills/plan/, status/, checkpoint/, onboard/
   hooks/                            evidence log and report check
 profiles/                           model profiles (.env) for the launcher
 scripts/install.ps1, install.sh     install / update / status / uninstall

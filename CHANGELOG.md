@@ -4,6 +4,19 @@ All notable changes to the `engineering-team` plugin. Versions follow
 [semantic versioning](https://semver.org/) and match `version` in
 `plugins/engineering-team/.claude-plugin/plugin.json`.
 
+## 0.5.0 - 2026-12-23
+
+Project knowledge: what the team learns about a project goes into its own files.
+
+- New `/engineering-team:onboard`: proposes a short `CLAUDE.md`, or a small
+  update to yours. Commands are run before they are listed.
+- Changed: `CLAUDE.md` and `.claude/rules/` are no longer written without your
+  approval of the text. Before, the lead edited them as part of a task.
+- After Medium and Large work the lead checks these files and the decision
+  records, and reports entries the change made wrong (ADR-0008).
+- `project-audit` no longer offers itself for onboarding.
+- New behavior evals for onboarding and knowledge upkeep.
+
 ## 0.4.0 - 2026-12-23
 
 Recovery: interrupted work can be continued, and failed attempts undone.

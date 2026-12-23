@@ -1,6 +1,6 @@
 ---
 name: project-audit
-description: Read-only audit of a repository - architecture, code quality, tests, security, dependencies, operations and technical debt - producing a prioritized findings report. Use when onboarding to a new codebase or asked to assess project health.
+description: Read-only audit of a repository - architecture, code quality, tests, security, dependencies, operations and technical debt - producing a prioritized findings report. Use when asked to audit a codebase or assess project health.
 argument-hint: "[focus area, optional]"
 ---
 

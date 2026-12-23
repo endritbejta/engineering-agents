@@ -48,6 +48,17 @@ with that log, checks the diff and re-runs key checks before accepting
 anything, and finishes with a **completion report** scaled to the tier.
 Why and how: [ADR-0006](decisions/0006-hooks-for-evidence-and-reports.md).
 
+## Project knowledge
+
+| Moment | What happens |
+|---|---|
+| `/engineering-team:onboard` | Proposes `CLAUDE.md`, or a small diff to yours. Each listed command was run, or is marked not verified |
+| End of Medium or Large work | The lead checks `CLAUDE.md`, rules and decision records against the change, and reports entries that are now wrong |
+
+Nothing is written to `CLAUDE.md` or `.claude/rules/` until you approve the
+text. Rules: `knowledge.md` in the standards. Why:
+[ADR-0008](decisions/0008-project-knowledge.md).
+
 ## When things go wrong
 
 | Situation | What the lead does |
@@ -116,6 +127,7 @@ plugins/engineering-team/skills/
   engineering-standards/                  rules, team.md, templates
   feature-development/ bug-investigation/ project-audit/   procedures
   plan/ status/ checkpoint/               saved plans and snapshots
+  onboard/                                proposes the project's CLAUDE.md
 profiles/                                 model profiles (.env)
 scripts/install.*                         install / update / status / uninstall
 scripts/team.*                            launch the team, optionally with a profile
