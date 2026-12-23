@@ -15,6 +15,8 @@ The `engineering-team` plugin provides:
 | Agent | `qa-engineer` | Test strategy, acceptance/regression tests, verification | sonnet / medium |
 | Skill | `engineering-standards` | The shared rulebook: principles, quality, testing, security, domains, git, team and delegation rules, approvals, definition of done, templates | - |
 | Skill | `feature-development`, `bug-investigation`, `project-audit` | Procedures, scaled to task complexity | - |
+| Skill | `plan`, `status` | Save a plan without building it; see where saved plans stand | - |
+| Skill | `checkpoint` | Snapshots of your files, including uncommitted ones | - |
 
 All names are prefixed `engineering-team:` (e.g. `/engineering-team:project-audit`).
 
@@ -142,6 +144,27 @@ To make it the default in one repository, add this to that repository's
 }
 ```
 
+### Plan first, and continue later
+
+```text
+/engineering-team:plan add gift cards that can pay for part of a cart
+```
+
+This writes a plan to `.engineering-team/` in your repository and builds nothing.
+Read it, edit it if you like, then say "carry out the plan", now or in a new session.
+Larger tasks get such a file automatically and keep it up to date, so if a
+session ends in the middle, start a new one and say **"continue the interrupted
+work"**. `/engineering-team:status` shows what is done, checked against the code.
+Git ignores the folder.
+
+### Go back after a failed attempt
+
+Before risky steps the lead saves a checkpoint of your files, including
+uncommitted and new ones. Ask it to "go back to the checkpoint": it shows what
+that would undo and waits for your approval. Going back can itself be undone.
+Checkpoints do not cover files git ignores, databases, or commits already made.
+Claude Code's own `/rewind` does not restore files that specialists changed.
+
 ### Make the team available to everyone in a repository
 
 From the target repository:
@@ -235,6 +258,7 @@ plugins/engineering-team/           the plugin
   skills/feature-development/
   skills/bug-investigation/
   skills/project-audit/
+  skills/plan/, status/, checkpoint/
   hooks/                            evidence log and report check
 profiles/                           model profiles (.env) for the launcher
 scripts/install.ps1, install.sh     install / update / status / uninstall

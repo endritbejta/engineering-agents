@@ -13,6 +13,7 @@ How to change the engineering team and add to it. Read
 | A role's behavior | `plugins/engineering-team/agents/<role>.md` |
 | Installation or launch | `scripts/*.ps1` **and** `scripts/*.sh` (keep them equivalent) |
 | Delegation, tiers, model routing | `.../engineering-standards/team.md` |
+| Checkpoints | `plugins/engineering-team/skills/checkpoint/checkpoint.sh` **and** `checkpoint.ps1` (same logic), with a case in `tests/checkpoint.py` |
 | Model profiles | `profiles/*.env` |
 | The evidence log or report check | `plugins/engineering-team/hooks/team-hook.sh` **and** `team-hook.ps1` (same logic), with a case in `tests/hooks/run.py` |
 
@@ -91,7 +92,7 @@ instead of repeating them.
    (see [evals/README.md](evals/README.md)). No case may score lower than in the
    last release:
    ```bash
-   python3 tests/hooks/run.py sh -c && tests/launchers.sh
+   python3 tests/hooks/run.py sh -c && python3 tests/checkpoint.py sh && tests/launchers.sh
    ```
    ```bash
    python3 evals/run.py

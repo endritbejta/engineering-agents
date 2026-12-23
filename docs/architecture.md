@@ -52,7 +52,9 @@ engineering-agents/                       # Git repo = plugin marketplace
 │           │   └── templates/            #   plan, ADR, handoff, completion report
 │           ├── feature-development/SKILL.md
 │           ├── bug-investigation/SKILL.md
-│           └── project-audit/SKILL.md
+│           ├── project-audit/SKILL.md
+│           ├── plan/ status/                 # saved plans (ADR-0007)
+│           └── checkpoint/                   # snapshots of the working files (ADR-0007)
 ├── profiles/*.env                        # model profiles (ADR-0005)
 ├── scripts/install.ps1 | install.sh      # wrappers over `claude plugin`
 ├── scripts/team.ps1 | team.sh            # launcher: lead + optional profile
@@ -125,6 +127,8 @@ it to load the skill with the Skill tool first. Both modes were tested.
   decisions as ADRs in the target repository.
 - Agents share information through briefs and reports. The one other channel is
   the evidence log, which the lead reads (ADR-0006).
+- Between sessions, large work lives in a run file in the target repository's
+  `.engineering-team/` folder, which git ignores (ADR-0007).
 
 ### Versioning, distribution, updates
 

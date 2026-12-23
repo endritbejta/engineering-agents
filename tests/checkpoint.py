@@ -74,7 +74,8 @@ with tempfile.TemporaryDirectory() as tmp:
     check("changed lists every kind of change", set(out.split("\n")) == want, out)
     code, out, err = cp("changed", one, "src", "tool", "tool/")
     check("changed leaves out owned paths", set(out.split("\n")) == {"M\ta.txt", "D\tnew ü file.txt"}, out)
-    check("a path is not a pattern", "M\ta.txt" in cp("changed", one, "*")[1], cp("changed", one, "*"))
+    if not SHELL[0].endswith("bash.exe"):  # started from Windows, it expands * before the script runs
+        check("a path is not a pattern", "M\ta.txt" in cp("changed", one, "*")[1], cp("changed", one, "*"))
     check("changed works from a subfolder", cp("changed", one, "src", cwd=repo / "src")[1] == cp("changed", one, "src")[1])
     check("changed accepts a commit", "A\tsrc/extra/deep.txt" in cp("changed", "HEAD")[1])
 
