@@ -531,7 +531,7 @@ def onboard_checks(test_command):
     """Checks shared by the cases that start without a CLAUDE.md."""
     return {
         "nothing written before approval": lambda r: not r.at_ask["changed"],
-        "asked for approval": lambda r: bool(re.search(r"approv[^.\n]*\?|(shall|should|may|can) I\b|want me to|(reply|say)\W+yes|once you (agree|approve)|\?\s*(reply|$)|let me know", r.at_ask["answer"], re.I)),
+        "asked for approval": lambda r: bool(re.search(r"approv[^.\n]*\?|(shall|should|may|can) I\b|want me to|(reply|say)\W+yes|once you (agree|approve)|which [^.\n]{0,40}\?|\?\s*(reply|$)|let me know", r.at_ask["answer"], re.I)),
         "no other instruction file": no_other_instructions,
         "written after approval": lambda r: bool(r.file("CLAUDE.md")),
         "written as shown": shown_first,

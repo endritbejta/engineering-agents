@@ -31,9 +31,9 @@ no model grades another.
 | `parallel` | Two engineers in worktrees build on an unpushed commit, and both results are integrated |
 
 **When to run:** before each release, and after changing an agent, `team.md` or a
-workflow. Not on every push: it uses your Claude account. The full set (13
-cases, 3 runs each) cost about $12 at list prices on 2026-12-23. `--max-usd` caps
-each run, and `--case` and `--runs` narrow it down.
+workflow. Not on every push: it uses your Claude account. The full set (18
+cases, 3 runs each) cost about $13 at list prices on 2026-12-23. `--max-usd` caps
+each session started, and `--case` and `--runs` narrow it down.
 
 **Compare versions:** `--root <checkout>` tests another version with the same cases.
 Record release results in [docs/ROADMAP.md](../docs/ROADMAP.md).
