@@ -10,8 +10,8 @@ Project knowledge: what the team learns about a project goes into its own files.
 
 - New `/engineering-team:onboard`: proposes a short `CLAUDE.md`, or a small
   update to yours. Commands are run before they are listed.
-- Changed: `CLAUDE.md` and `.claude/rules/` are no longer written without your
-  approval of the text. Before, the lead edited them as part of a task.
+- Changed: `CLAUDE.md`, rules and the files they import are no longer written
+  without your approval of the text. Before, the lead edited them as part of a task.
 - After Medium and Large work the lead checks these files and the decision
   records, and reports entries the change made wrong (ADR-0008).
 - `project-audit` no longer offers itself for onboarding.

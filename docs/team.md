@@ -55,8 +55,8 @@ Why and how: [ADR-0006](decisions/0006-hooks-for-evidence-and-reports.md).
 | `/engineering-team:onboard` | Proposes `CLAUDE.md`, or a small diff to yours. Each listed command was run, or is marked not verified |
 | End of Medium or Large work | The lead checks `CLAUDE.md`, rules and decision records against the change, and reports entries that are now wrong |
 
-Nothing is written to `CLAUDE.md` or `.claude/rules/` until you approve the
-text. Rules: `knowledge.md` in the standards. Why:
+No instruction file (`CLAUDE.md`, rules, or a file they import) is written until
+you approve the text. Rules: `knowledge.md` in the standards. Why:
 [ADR-0008](decisions/0008-project-knowledge.md).
 
 ## When things go wrong

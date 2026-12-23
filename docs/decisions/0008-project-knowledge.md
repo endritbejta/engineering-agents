@@ -12,8 +12,9 @@ touched it (11 of 11).
 
 ## Decision
 Knowledge goes into the project's own `CLAUDE.md`, `.claude/rules/` and decision
-records. The team proposes; the user approves the text before it is written. A
-listed command has been run. After Medium and Large work the lead checks these
+records. For instruction files (`CLAUDE.md`, rules and what they import) the
+team proposes and the user approves the text before it is written. A listed
+command has been run. After Medium and Large work the lead checks these
 files against the change. The rules are in one place, `knowledge.md` in the
 standards, which the `onboard` skill and the definition of done point to.
 

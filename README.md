@@ -187,7 +187,7 @@ generic standards stay in this repo.
 
 `/engineering-team:onboard` writes that file for you: it reads the repository,
 runs each command before listing it (or marks it not verified), and shows the
-text. Nothing is written until you say yes. If you already have a `CLAUDE.md`,
+text. The file is not written until you say yes. If you already have a `CLAUDE.md`,
 you get a small diff instead. After larger tasks the lead checks the file and
 tells you which entries the change made wrong, with a suggested fix.
 

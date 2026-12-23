@@ -12,8 +12,7 @@ Follow the engineering-standards skill; its knowledge.md says what belongs in
 `CLAUDE.md`, which commands may run and how the file is changed. Write nothing
 and commit nothing before the user says yes.
 
-1. Read the existing `CLAUDE.md` (or `.claude/CLAUDE.md`) and rules, the README,
-   manifests, CI configuration, build files and scripts, and enough code to see
+1. Read the existing instruction files (knowledge.md), the README, manifests, CI configuration, build files and scripts, and enough code to see
    the conventions.
 2. Run each command you intend to list: setup, build, test, lint and run, as far
    as they exist. Run `git status` before and after, and say if a command changed
@@ -24,7 +23,8 @@ and commit nothing before the user says yes.
      `## Known issues`. Leave out empty sections.
    - **A file exists:** check its commands and claims against the repository,
      then show a `diff` block that changes only what is wrong or missing, with
-     the reason for each change. Keep its layout. If nothing is wrong, say so.
+     the reason for each change. Change the file that holds the entry, which may
+   be an imported one. Keep its layout. If nothing is wrong, say so.
 4. Say which commands you ran and their results, ask the user to approve, and
    end your turn.
 5. After a yes, write exactly what you showed and change nothing else.
