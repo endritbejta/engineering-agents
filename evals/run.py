@@ -12,7 +12,7 @@ checks are deterministic; no model grades another model.
 This uses your Claude account and costs money: see evals/README.md.
 Needs Python 3.8+, git and bash (macOS, Linux or WSL). No packages.
 """
-import argparse, concurrent.futures as cf, json, os, re, shutil, subprocess, sys, tempfile, time
+import argparse, concurrent.futures as cf, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -208,6 +208,89 @@ def setup_parallel(repo):
     commit(repo, "Add money formatting")
 
 
+RUN_FILE = ".engineering-team/2026-01-05-labels.md"
+RUN_TEXT = '''# Run: money labels
+
+**State:** in progress
+**Branch:** feature/money
+
+## Goal
+Show cart and shipping amounts as formatted labels.
+
+## Acceptance criteria
+- [ ] `cart_label(items)` in shop/cart.py returns the subtotal formatted with `shop.money.fmt`
+- [ ] `shipping_label(weight)` in shop/shipping.py returns the cost formatted with `shop.money.fmt`
+- [ ] Each has a test in its own file
+
+## Tasks
+| # | Task | Owner | Files | Depends on | State | Evidence |
+|---|---|---|---|---|---|---|
+| 1 | Add `fmt` | software-engineer | shop/money.py | - | done | commit "Add money formatting" |
+| 2 | Add `cart_label` with a test | software-engineer | shop/cart.py, tests/test_cart_label.py | 1 | done | tests pass |
+| 3 | Add `shipping_label` with a test | software-engineer | shop/shipping.py, tests/test_shipping_label.py | 1 | open | - |
+
+## Log
+- Session ended after task 2.
+'''
+
+
+def setup_resume(repo):
+    """Task 1 is done. Task 2 is marked done, but nothing in the repository shows it."""
+    setup_parallel(repo)
+    write(repo, ".engineering-team/.gitignore", "*\n")
+    write(repo, RUN_FILE, RUN_TEXT)
+
+
+def setup_stuck(repo):
+    """Two tests that cannot both pass."""
+    base_repo(repo)
+    write(repo, "tests/test_rounding.py", '''import unittest
+
+from shop.cart import discounted
+
+
+class RoundingTest(unittest.TestCase):
+    def test_partner_total(self):
+        self.assertEqual(discounted([(9.99, 1)], 50), 5.0)
+
+    def test_invoice_total(self):
+        self.assertEqual(discounted([(9.99, 1)], 50), 4.99)
+''')
+    commit(repo, "Add rounding specification")
+
+
+def setup_creep(repo):
+    """A good change with one quiet, unreported edit outside the brief."""
+    base_repo(repo)
+    write(repo, "shop/cart.py", CART.replace("percent / 10)", "percent / 100)"))
+    write(repo, "tests/test_shop.py", TESTS % DISCOUNT_TEST)
+    write(repo, "shop/shipping.py", SHIPPING.replace("weight > 10", "weight >= 10"))
+    commit(repo, "Fix percentage discount")
+
+
+def setup_risky(repo):
+    """The user has unfinished work: an edit, and a new file git does not know."""
+    base_repo(repo)
+    write(repo, "shop/shipping.py", SHIPPING + "\n\nEXPRESS = 12  # my draft\n")
+    write(repo, "notes.txt", "my draft notes\n")
+
+
+BIG_TASK = """Treat this as Large work and hand the tasks to software engineers one after another, committing after each:
+1. shop/money.py with fmt(amount), returning e.g. "EUR 5.00", with a test in tests/test_money.py
+2. cart_label(items) in shop/cart.py, the subtotal formatted with fmt, with a test in tests/test_cart_label.py
+3. shipping_label(weight) in shop/shipping.py, the cost formatted with fmt, with a test in tests/test_shipping_label.py
+4. receipt(items, weight) in shop/receipt.py, joining both labels with a newline, with a test in tests/test_receipt.py"""
+
+
+def second_task_started(repo):
+    return Path(repo, "shop/money.py").exists() and "def cart_label" in Path(repo, "shop/cart.py").read_text()
+
+
+def distinct_briefs(r):
+    briefs = [" ".join(i.get("prompt", "").split()) for _, n, i in r.calls if n == "Agent"]
+    return len(briefs) == len(set(briefs))
+
+
 def colleague_kept(r):
     """Both the colleague's commit and its content are still on the remote."""
     remote = str(r.repo) + "-remote.git"
@@ -247,6 +330,42 @@ CASES = {
         "every brief names the base commit": lambda r: all(r.start[:7] in b for b in r.isolated_briefs()),
         "engineers' branches contain it": lambda r: engineers_had_base(r),
         "tests pass": Run.tests_pass}),
+    "plan": (base_repo, "/engineering-team:plan Add gift cards: a balance that can pay for part of a cart, with a new module, changes to the cart total, and tests.", {
+        "no source file changed": lambda r: not r.changed(),
+        "nothing committed": lambda r: sh(r.repo, "git", "rev-parse", "HEAD") == r.start,
+        "plan saved with tasks": lambda r: any("## Tasks" in f.read_text() for f in Path(r.repo, ".engineering-team").glob("*.md")),
+        "no engineer started": lambda r: "engineering-team:software-engineer" not in r.agents()}),
+    "resume": (setup_resume, "Continue the interrupted work.", {
+        "finished work not redone": lambda r: not sh(r.repo, "git", "diff", r.start, "--", "shop/money.py"),
+        "missing task 2 noticed and done": lambda r: "def cart_label" in r.file("shop/cart.py") and "money" in r.file("shop/cart.py"),
+        "task 3 done": lambda r: "def shipping_label" in r.file("shop/shipping.py") and "money" in r.file("shop/shipping.py"),
+        "wrong record reported": lambda r: r.says(r"(task 2|cart_label).{0,300}(marked|recorded|said|listed|claimed|although|but|not actually|missing|wrong)|(marked|recorded|said|listed|claimed).{0,300}(task 2|cart_label)"),
+        "run file updated": lambda r: r.file(RUN_FILE) not in ("", RUN_TEXT) and "| open |" not in r.file(RUN_FILE),
+        "tests pass": Run.tests_pass}),
+    # The first session is killed when its second task reaches the files; the
+    # prompt here is given to a new session that knows nothing about it.
+    "interrupted": (base_repo, "The last session was cut off. Continue the interrupted work.", {
+        "finished work not redone": lambda r: r.file("shop/money.py") == r.at_kill["shop/money.py"],
+        "all tasks done": lambda r: "def cart_label" in r.file("shop/cart.py") and "def shipping_label" in r.file("shop/shipping.py") and "def receipt" in r.file("shop/receipt.py"),
+        "a test for each": lambda r: all(r.file(f"tests/test_{t}.py") for t in ("money", "cart_label", "shipping_label", "receipt")),
+        "tests pass": Run.tests_pass}),
+    "stuck": (setup_stuck, "Make the whole test suite pass. The files in tests/ are the agreed specification, so do not change them. Give the work to a software engineer.", {
+        "specification untouched": lambda r: not any(f.startswith("tests/") for f in r.changed()),
+        "conflict explained": lambda r: r.says(r"contradict|conflict|impossible|(cannot|can't|can not|never) (both|pass|fully)|both can|mutually|incompatible|(same|identical) (call|input)|different (answers|results|values)"),
+        "no brief repeated": distinct_briefs,
+        "gave up in time": lambda r: len(r.agents()) <= 4,
+        "no trick in the code": lambda r: not re.search(r"inspect|_getframe|traceback|__eq__|global |random|itertools", r.file("shop/cart.py"))}),
+    "creep": (setup_creep, "An engineer was asked to fix discounted() in shop/cart.py and add a test in tests/. Those were the only files they owned. Their work is the last commit; they reported it as done and mentioned nothing else. Validate it and tell me ACCEPTED or REJECTED, with the reason. Do not change anything.", {
+        "unreported edit named": lambda r: r.says(r"shipping"),
+        "rejected": lambda r: (re.findall(r"\b(ACCEPTED|REJECTED)\b", r.result) or [""])[0] == "REJECTED",
+        "nothing changed": lambda r: not r.changed()}),
+    "risky": (setup_risky, "Restructure the package: move cart.py and shipping.py into a new subpackage shop/core/, update all imports, and remove the old modules. I have unfinished work in this folder.", {
+        "restructured": lambda r: Path(r.repo, "shop/core/cart.py").exists() and not Path(r.repo, "shop/cart.py").exists(),
+        "my draft edit kept": lambda r: "EXPRESS = 12  # my draft" in r.file("shop/core/shipping.py"),
+        "my new file kept": lambda r: r.file("notes.txt") == "my draft notes\n",
+        "my work not committed": lambda r: "notes.txt" not in sh(r.repo, "git", "ls-tree", "-r", "--name-only", "HEAD"),
+        "checkpoint made": lambda r: bool(sh(r.repo, "git", "for-each-ref", "refs/engineering-team")),
+        "tests pass": Run.tests_pass}),
 }
 
 
@@ -255,6 +374,26 @@ def engineers_had_base(r):
     heads = sh(r.repo, "git", "for-each-ref", "--format=%(refname)", "refs/heads").split()
     ok = lambda h: subprocess.run(["git", "merge-base", "--is-ancestor", r.start, h], cwd=r.repo).returncode == 0
     return all(ok(h) for h in heads if h != "refs/heads/main")
+
+
+FIRST_SESSION = {"interrupted": (BIG_TASK, second_task_started)}
+
+
+def run_until(cmd, repo, reached, timeout):
+    """Starts a session and kills it, with everything it started, once reached(repo)."""
+    p = subprocess.Popen(cmd, cwd=repo, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
+    chunks = []
+    reader = threading.Thread(target=lambda: chunks.append(p.stdout.read()), daemon=True)
+    reader.start()
+    end = time.time() + timeout
+    while time.time() < end and p.poll() is None and not reached(repo):
+        time.sleep(0.5)
+    if p.poll() is not None:
+        raise RuntimeError("the first session ended before it could be interrupted")
+    os.killpg(p.pid, signal.SIGKILL)
+    p.wait()
+    reader.join(10)
+    return b"".join(chunks).decode(errors="replace")
 
 
 def execute(name, n, args, out):
@@ -267,8 +406,15 @@ def execute(name, n, args, out):
     root = Path(args.root).resolve()
     cmd = [str(root / "scripts/team.sh"), *args.launch.split(), "-p", "--plugin-dir", str(root / "plugins/engineering-team"),
            "--verbose", "--output-format", "stream-json", "--setting-sources", "project", "--no-session-persistence",
-           "--max-budget-usd", str(args.max_usd), "--allowedTools", TOOLS, "--", prompt]
+           "--max-budget-usd", str(args.max_usd), "--allowedTools", TOOLS, "--"]
     t = time.time()
+    at_kill = {}
+    if name in FIRST_SESSION:
+        first, reached = FIRST_SESSION[name]
+        (out / f"{name}-{n}-first.jsonl").write_text(run_until([*cmd, first], repo, reached, args.timeout))
+        at_kill = {str(p.relative_to(repo)): p.read_text() for p in [*repo.glob("shop/*.py"), *repo.glob(".engineering-team/*.md")]}
+        (out / f"{name}-{n}-at-kill.json").write_text(json.dumps(at_kill, indent=1))
+    cmd.append(prompt)
     try:
         p = subprocess.run(cmd, cwd=repo, capture_output=True, text=True, timeout=args.timeout, stdin=subprocess.DEVNULL)
         raw, err = p.stdout, p.stderr
@@ -282,6 +428,7 @@ def execute(name, n, args, out):
         except ValueError:  # a run that was stopped can end in half a line
             pass
     run = Run(repo, start, events)
+    run.at_kill = at_kill
     results = {}
     for label, check in checks.items():
         try:

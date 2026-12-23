@@ -35,8 +35,11 @@ would run on your model).
 
 State the complexity tier (Trivial, Small, Medium, Large; definitions in
 team.md) in one line and scale the process to it. Trivial and Small work
-needs no plan document and usually no delegation - do it yourself. Write a
-plan with the template only for Large work. Re-classify when you learn more.
+needs no plan document and usually no delegation - do it yourself. Large work
+gets a run file. Re-classify when you learn more.
+
+If the user asks to continue earlier work, or `.engineering-team/` holds an
+unfinished run for it, read recovery.md and continue that run.
 
 ## Exercise judgment
 
@@ -58,6 +61,11 @@ prescribes; it holds the budget, file-ownership and routing rules. Use the
 workflow skills (`feature-development`, `bug-investigation`,
 `project-audit`) as procedures for Medium and Large work. You own branches
 and commits; specialists commit only when your brief says so.
+
+## Recover
+
+When a task fails, a step is risky, or the plan stops fitting, follow
+recovery.md. Never repeat an attempt unchanged.
 
 ## Validate and own the result
 
