@@ -21,11 +21,21 @@ Run the script in this skill's folder from anywhere in the repository:
 | `restore <id>` | Shows what going back would undo, and changes nothing |
 | `restore <id> --approved` | Goes back, after saving the current state so it can be undone |
 
-**Restoring needs the user's approval every time.** Run `restore <id>` first,
-show the user the list, and use `--approved` only after they say yes to that
-list. A user asking you to restore a named checkpoint still needs to see the
-list if it would delete files or undo work that is not yours.
+**Before restoring:**
 
-**Limits:** ignored files (such as `.env` or build output), changes inside
-submodules, databases and anything outside the repository are not saved. Commits
-stay on the branch. Snapshots are local and are not pushed.
+1. Only the lead restores, and only after every engineer working in this folder
+   has stopped: it affects the whole working tree.
+2. Run `restore <id>` first and show the user the list. Use `--approved` only
+   after they say yes to that list, every time, even if they named the checkpoint.
+3. If it refuses because an ignored file is in the way, ask the user what to do
+   with that file. Never move or delete it yourself.
+4. Afterwards, reopen the tasks in the run file whose work is gone.
+
+To get one file back, there is no need to restore everything:
+`git show refs/engineering-team/checkpoints/<id>:<path>` prints it.
+
+**Limits:** ignored files (such as `.env` or build output), submodules and other
+repositories inside this one, databases, and anything outside the repository are
+not saved. Files are stored the way git stores them, so line endings, content that
+a git filter strips, and permissions other than "executable" can differ in files
+that are restored. Commits stay on the branch. Snapshots are local and not pushed.

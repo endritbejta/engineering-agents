@@ -18,14 +18,16 @@ Write one for Medium work only if it is likely to be interrupted.
 
 ## Continuing a run
 
-When the user asks to continue, or a run file is `in progress` for the work they
-ask about:
+When the user asks to continue, or an unfinished run file (any state but `done`)
+covers the work they ask about:
 
 1. Read the run file. If several are unfinished and it is unclear which is
    meant, ask.
 2. Check it against the repository before trusting it: is each finished task's
    code there, on this branch, and does its check still pass? Do not redo what is
    confirmed. Set anything unconfirmed back to `open` and tell the user.
+   A task that is `started` was cut off: its half-made edits may be in the files.
+   Read that diff first, then finish it, or have it redone from a clean start.
 3. Check whether the files or the requirements changed since. If so, adjust the
    plan first.
 4. Continue with the tasks whose dependencies are done. Agents from an earlier
@@ -64,17 +66,22 @@ Use the `engineering-team:checkpoint` skill to save the working files:
 - whenever the user has uncommitted work that the step could touch.
 
 `/rewind` does not restore files that agents or shell commands changed. Going
-back to a checkpoint discards work, so it needs the user's approval.
+back to a checkpoint discards work, so it needs the user's approval, and every
+engineer in this folder has to stop first.
 
 ## Scope check
 
 Before starting engineers, note the starting point: a checkpoint id, or the
-commit if nothing is uncommitted. When they finish, list what changed outside the
-files their briefs gave them:
+commit if nothing is uncommitted. When they finish, use the checkpoint skill with
+`changed <id or commit>` followed by every path that any of the engineers owned.
+For an engineer in a worktree, run it inside that worktree with the base commit.
+For committed work, `git diff --stat <base> <commit>` shows the same.
 
-`checkpoint.sh changed <id or commit> <owned path> <owned path> ...`
+Look at each file it lists and find out whose change it is:
 
-For an engineer in a worktree, run it inside that worktree with the base
-commit. Every line it prints is an edit nobody was asked to make. Look at each
-one and have it undone, or accept it on purpose. Either way, name it in the
-report.
+- An engineer's edit outside its brief: accept it on purpose, or have that
+  engineer undo it. Name it in the report either way.
+- The user's or your own edit: leave it alone.
+
+Never undo an edit with `git checkout` or `git restore`: that also discards what
+the user had not committed. The check does not see ignored files or submodules.

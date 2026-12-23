@@ -98,5 +98,115 @@ with tempfile.TemporaryDirectory() as tmp:
     check("checkpoints are not pushed", "engineering-team" not in git("for-each-ref", "refs/heads", "refs/tags"))
     check("outside a repository it says so", cp("save", cwd=tmp)[0] == 1)
 
+
+
+# --- ways a restore could lose something -----------------------------------
+
+def fresh(name):
+    global repo
+    repo = Path(tmp).resolve() / name
+    repo.mkdir()
+    git("init", "-q", "-b", "main")
+    for k, v in (("user.name", "t"), ("user.email", "t@example.com"), ("core.autocrlf", "false")):
+        git("config", k, v)
+    put("f.txt", "AAAA\n"); put("dir/g.txt", "g\n")
+    git("add", "-A"); git("commit", "-qm", "first")
+
+
+def refused(name, one, *mentions):
+    now = files()
+    preview, real = cp("restore", one), cp("restore", one, "--approved")
+    ok = files() == now and preview[0] not in (0, 3) and real[0] not in (0, 3) and all(m in real[1] + real[2] and m in preview[1] + preview[2] for m in mentions)
+    check(name, ok, (preview, real))
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    fresh("ignored since")
+    put("data", "old\n"); one = cp("save")[1]
+    put(".gitignore", "data\n"); put("data", "new and in no backup\n")
+    refused("refuses to overwrite a file that is ignored now", one, "data")
+
+    fresh("ignored folder")
+    put("build", "a file\n"); one = cp("save")[1]
+    os.remove(repo / "build"); put(".gitignore", "build/\n"); put("build/out/result.bin", "hours of work\n")
+    refused("refuses to replace a folder with ignored files", one, "build")
+
+    fresh("ignored in folder")
+    put("conf", "a file\n"); one = cp("save")[1]
+    os.remove(repo / "conf"); put(".gitignore", ".env\n"); put("conf/.env", "SECRET\n"); put("conf/app.txt", "x\n")
+    refused("refuses when an ignored file is inside a folder in the way", one, "conf")
+
+    fresh("ignored parent")
+    put("a/b.txt", "b\n"); one = cp("save")[1]
+    os.remove(repo / "a/b.txt"); (repo / "a").rmdir(); put(".gitignore", "a\n"); put("a", "ignored file\n")
+    refused("refuses when an ignored file is in a folder's place", one, "a")
+
+    fresh("same size")
+    stat = os.stat(repo / "f.txt")
+    git("status")
+    put("f.txt", "BBBB\n"); os.utime(repo / "f.txt", ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    check("an edit with the same size and time is seen", cp("changed", "HEAD")[1] == "M\tf.txt", cp("changed", "HEAD"))
+    one = cp("save")[1]
+    put("f.txt", "CCCC\n"); cp("restore", one, "--approved")
+    check("and saved", files()["f.txt"] == b"BBBB\n", files())
+
+    for flag in ("--skip-worktree", "--assume-unchanged"):
+        fresh("flag" + flag)
+        git("update-index", flag, "f.txt")
+        put("f.txt", "my local config\n")
+        check(f"{flag}: the edit is seen", cp("changed", "HEAD")[1] == "M\tf.txt", cp("changed", "HEAD"))
+        one = cp("save")[1]
+        put("f.txt", "broken\n"); r = cp("restore", one, "--approved")
+        check(f"{flag}: the edit is restored and the flag kept", files()["f.txt"] == b"my local config\n" and git("ls-files", "-v", "f.txt")[0] in "Sh", r)
+
+    fresh("no safety")
+    one = cp("save")[1]
+    put("extra.txt", "x\n"); put("f.txt", "edited\n")
+    hook = repo / ".git/hooks/reference-transaction"
+    hook.write_bytes(b"#!/bin/sh\n[ \"$1\" != prepared ]\n"); hook.chmod(0o755)
+    now = files(); r = cp("restore", one, "--approved")
+    check("without a safety copy nothing is touched", r[0] == 1 and files() == now, r)
+
+    fresh("nested")
+    one = cp("save")[1]
+    git("worktree", "add", "-q", ".claude/worktrees/e", "-b", "e")
+    (repo / ".claude/worktrees/e/work.txt").write_bytes(b"an engineer's work\n")
+    put("extra.txt", "x\n"); put("f.txt", "edited\n")
+    r = cp("restore", one, "--approved")
+    check("a worktree inside the repository is left alone", r[0] == 0 and (repo / ".claude/worktrees/e/work.txt").exists() and files()["f.txt"] == b"AAAA\n" and "extra.txt" not in files(), r)
+    check("and not listed as a change", "worktrees" not in cp("changed", "HEAD")[1], cp("changed", "HEAD"))
+
+    fresh("untouched")
+    put("eol.txt", "x\n"); put(".gitattributes", "eol.txt text eol=lf\n"); git("add", "-A"); git("commit", "-qm", "eol")
+    put("eol.txt", "x\r\n"); one = cp("save")[1]
+    old = 1_000_000_000_000_000_000
+    os.utime(repo / "dir/g.txt", ns=(old, old))
+    if os.name != "nt":
+        (repo / "dir/g.txt").chmod(0o600)
+    put("f.txt", "edited\n"); r = cp("restore", one, "--approved")
+    st = os.stat(repo / "dir/g.txt")
+    check("files that did not change are not rewritten", r[0] == 0 and st.st_mtime_ns == old and (os.name == "nt" or st.st_mode & 0o777 == 0o600) and files()["eol.txt"] == b"x\r\n", (r, st))
+
+    fresh("filter fails")
+    put("a.q", "one\n"); put(".gitattributes", "*.q filter=bad\n"); one = cp("save")[1]
+    git("config", "filter.bad.smudge", "false"); git("config", "filter.bad.required", "true"); git("config", "filter.bad.clean", "cat")
+    os.remove(repo / "a.q"); r = cp("restore", one, "--approved")
+    check("a failure names the safety copy", r[0] == 1 and any(l.split()[0] in r[2] for l in cp("list")[1].split("\n") if "before restoring" in l), r)
+
+    fresh("environment")
+    env = dict(os.environ, GIT_DIR="../.git", GIT_INDEX_FILE="nonsense")
+    p = subprocess.run([*SHELL, SCRIPT, "save"], cwd=repo / "dir", capture_output=True, env=env)
+    check("inherited git variables are ignored", p.returncode == 0 and cp("changed", p.stdout.decode().strip()) == (0, "", ""), p)
+
+    fresh("arguments")
+    put("f.txt", "edited\n")
+    check("an empty path is refused", cp("changed", "HEAD", "")[0] == 1 and cp("changed", "HEAD", "/")[0] == 1 and cp("changed", "HEAD", ".")[0] == 1, cp("changed", "HEAD", ""))
+    git("config", "core.sparseCheckout", "true")
+    check("a sparse checkout is refused", cp("save")[0] == 1, cp("save"))
+
+    fresh("ignored but tracked")
+    put(".gitignore", "f.txt\n"); put("f.txt", "edited\n")
+    check("a tracked file that is also ignored is seen", "M\tf.txt" in cp("changed", "HEAD")[1], cp("changed", "HEAD"))
+
 print(f"\n{failed} failed")
 sys.exit(1 if failed else 0)

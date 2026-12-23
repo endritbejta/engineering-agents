@@ -1,40 +1,67 @@
-# Windows version of checkpoint.sh, for Windows without Git Bash. See the usage
-# there. Keep the logic the same; tests/checkpoint.py runs both.
-# Works in Windows PowerShell 5.1 and PowerShell 7.
+# Windows version of checkpoint.sh, for Windows without Git Bash. The usage and
+# the safety rules are described there. Keep the logic the same;
+# tests/checkpoint.py runs both. Works in Windows PowerShell 5.1 and PowerShell 7.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Continue' # 5.1 turns git's stderr into errors otherwise
-[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+[Console]::OutputEncoding = $utf8
+foreach ($name in 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX', 'GIT_OBJECT_DIRECTORY', 'GIT_LITERAL_PATHSPECS') {
+    [Environment]::SetEnvironmentVariable($name, $null, 'Process')
+}
 
 $refs = 'refs/engineering-team/checkpoints'
 $index = $null
+$safety = $null # set while a restore is changing files
+
+function Clear-Index { if ($index) { Remove-Item -LiteralPath $index, "$index.lock", "$index.in" -Force -ErrorAction SilentlyContinue } }
 
 function Stop-With([string]$Message, [int]$Code = 1) {
-    if ($index) { Remove-Item -LiteralPath $index, "$index.lock" -Force -ErrorAction SilentlyContinue }
+    Clear-Index
+    if ($safety) { $Message = "stopped part way: $Message. The files from before are saved as $safety; go back with: restore $safety --approved" }
     if ($Message) { [Console]::Error.WriteLine("checkpoint: $Message") }
     exit $Code
 }
 
-# Runs git, stops on failure unless told otherwise, and returns its output lines.
-function Invoke-Git([string[]]$Arguments, [switch]$Quiet) {
-    $out = @(& git @Arguments 2>$null)
-    if ($LASTEXITCODE -ne 0) {
-        if ($Quiet) { return '' }
-        Stop-With "git $($Arguments -join ' ') failed"
+# Runs git and returns its output lines. Stops when git fails, unless -Quiet.
+function Invoke-Git([string[]]$Arguments, [switch]$Quiet, [switch]$OwnIndex) {
+    if ($OwnIndex) { $env:GIT_INDEX_FILE = $index }
+    try {
+        $all = @(& git @Arguments 2>&1)
+        $code = $LASTEXITCODE
     }
-    return $out
+    finally { Remove-Item Env:GIT_INDEX_FILE -ErrorAction SilentlyContinue }
+    if ($code -ne 0) {
+        if ($Quiet) { return '' }
+        Stop-With "git $($Arguments[0]) failed: $(($all | ForEach-Object { "$_" }) -join ' ')"
+    }
+    return @($all | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
 }
 
-function Invoke-WithIndex([string[]]$Arguments) {
+# Feeds text to git through a file: PowerShell's own pipe changes line endings
+# and encodings.
+function Send-Git([string]$Text, [string]$Command) {
+    [System.IO.File]::WriteAllText("$index.in", $Text, $utf8)
     $env:GIT_INDEX_FILE = $index
-    try { return Invoke-Git $Arguments } finally { Remove-Item Env:GIT_INDEX_FILE -ErrorAction SilentlyContinue }
+    $env:CHECKPOINT_INPUT = "$index.in"
+    try {
+        $out = @(& cmd.exe /d /c "git $Command < ""%CHECKPOINT_INPUT%"" 2>&1")
+        $code = $LASTEXITCODE
+    }
+    finally { Remove-Item Env:GIT_INDEX_FILE, Env:CHECKPOINT_INPUT -ErrorAction SilentlyContinue }
+    if ($code -ne 0) { Stop-With "git $Command failed: $($out -join ' ')" }
 }
 
+# Prints the tree of the working files as they are now, and leaves it in the
+# separate index. See snapshot in checkpoint.sh.
 function Get-Snapshot {
-    Remove-Item -LiteralPath $index -Force -ErrorAction SilentlyContinue
-    $real = Invoke-Git 'rev-parse', '--git-path', 'index'
-    if (Test-Path -LiteralPath $real -PathType Leaf) { Copy-Item -LiteralPath $real -Destination $index }
-    Invoke-WithIndex 'add', '-A', '.' | Out-Null
-    return Invoke-WithIndex @('write-tree')
+    Clear-Index
+    $entries = @(Invoke-Git '-c', 'core.quotePath=true', 'ls-files', '--stage' | Where-Object { $_ -notlike '160000 *' })
+    if ($entries.Count) { Send-Git (($entries -join "`n") + "`n") 'update-index --index-info' }
+    Invoke-Git '-c', 'advice.addEmbeddedRepo=false', '-c', 'core.safecrlf=false', 'add', '-A', '.' -OwnIndex | Out-Null
+    $repos = @(Invoke-Git '-c', 'core.quotePath=true', 'ls-files', '--stage' -OwnIndex | Where-Object { $_ -like '160000 *' } |
+            ForEach-Object { $_ -replace '^160000 ([0-9a-f]*) [0-3]\t', "0 `$1`t" })
+    if ($repos.Count) { Send-Git (($repos -join "`n") + "`n") 'update-index --index-info' }
+    return Invoke-Git @('write-tree') -OwnIndex
 }
 
 function Save-Checkpoint([string]$Label) {
@@ -45,24 +72,45 @@ function Save-Checkpoint([string]$Label) {
         [Environment]::SetEnvironmentVariable("GIT_${who}_EMAIL", 'checkpoint@localhost', 'Process')
     }
     $parent = @(if ($head) { '-p', $head })
-    $commit = Invoke-Git (@('commit-tree', '--no-gpg-sign', $tree) + $parent + @('-m', $Label))
+    $commit = Invoke-Git (@('commit-tree', '--no-gpg-sign', $tree) + $parent + @('-m', $Label, '-m', "folder: $top"))
     $id = [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss') + '-' + (Invoke-Git 'rev-parse', '--short=7', $commit)
     Invoke-Git 'update-ref', "$refs/$id", $commit | Out-Null
+    if ((Invoke-Git 'rev-parse', '-q', '--verify', "$refs/$id^{tree}" -Quiet) -ne $tree) { Stop-With 'could not save' }
     return $id
 }
 
-function Resolve-Point([string]$Name) {
-    foreach ($candidate in "$refs/$Name", $Name) {
-        $found = Invoke-Git 'rev-parse', '-q', '--verify', "$candidate^{commit}" -Quiet
-        if ($found) { return $found }
+function Compare-Tree([string]$From, [string]$To, [string[]]$Options) {
+    return Invoke-Git (@('-c', 'core.quotePath=false', 'diff', '--no-ext-diff', '--no-color', '--no-renames', '--ignore-submodules=all') + $Options + @($From, $To, '--'))
+}
+
+function Get-ChangedPath([string]$From, [string]$To, [string]$Kind) {
+    $names = (Compare-Tree $From $To '--name-only', '-z', "--diff-filter=$Kind") -join "`n"
+    return @($names.Split([char]0) | Where-Object { $_ })
+}
+
+# What a restore would overwrite without having a copy. See in_the_way in
+# checkpoint.sh.
+function Get-Blocker([string]$Target, [string]$Now) {
+    $found = @()
+    foreach ($path in Get-ChangedPath $Target $Now 'D') {
+        $part = $path
+        while ($part) {
+            $full = Join-Path $top $part
+            if ((Test-Path -LiteralPath $full) -and ($part -eq $path -or -not (Test-Path -LiteralPath $full -PathType Container))) {
+                $found += @(Invoke-Git '--literal-pathspecs', '-c', 'core.quotePath=false', 'ls-files', '--others', '--', $part -OwnIndex)
+            }
+            $cut = $part.LastIndexOf('/')
+            $part = if ($cut -gt 0) { $part.Substring(0, $cut) } else { '' }
+        }
     }
-    Stop-With "no checkpoint or commit called '$Name'"
+    return @($found | Where-Object { $_ } | Sort-Object -Unique)
 }
 
 $top = Invoke-Git 'rev-parse', '--show-toplevel' -Quiet
 if (-not $top) { Stop-With 'not a git repository' }
 Set-Location -LiteralPath $top
-$index = Join-Path (Invoke-Git 'rev-parse', '--absolute-git-dir') "engineering-team-index.$PID"
+if ((Invoke-Git 'config', '--bool', 'core.sparseCheckout' -Quiet) -eq 'true') { Stop-With 'sparse checkouts are not supported' }
+$index = "$(Invoke-Git 'rev-parse', '--absolute-git-dir')/engineering-team-index.$PID"
 
 $command = if ($args.Count) { [string]$args[0] } else { '' }
 $rest = @($args | Select-Object -Skip 1)
@@ -74,35 +122,49 @@ switch ($command) {
     'list' { Invoke-Git 'for-each-ref', '--sort=-refname', '--format=%(refname:lstrip=3)  %(contents:subject)', $refs }
     'changed' {
         if (-not $rest.Count) { Stop-With 'changed needs a checkpoint or commit' }
-        $base = Resolve-Point $rest[0]
-        $exclude = @($rest | Select-Object -Skip 1 | ForEach-Object { ':(exclude,top,literal)' + ("$_".Replace('\', '/').TrimEnd('/')) })
-        Invoke-Git (@('-c', 'core.quotePath=false', 'diff', '--name-status', '--no-renames', $base, (Get-Snapshot), '--', '.') + $exclude)
+        $base = Invoke-Git 'rev-parse', '-q', '--verify', "$refs/$($rest[0])^{commit}" -Quiet
+        if (-not $base) { $base = Invoke-Git 'rev-parse', '-q', '--verify', "$($rest[0])^{commit}" -Quiet }
+        if (-not $base) { Stop-With "no checkpoint or commit called '$($rest[0])'" }
+        $exclude = @(foreach ($given in @($rest | Select-Object -Skip 1)) {
+                $path = "$given".Replace('\', '/') -replace '/$', '' -replace '^\./', ''
+                if ($path -in '', '.' -or $path.StartsWith('/')) { Stop-With "'$given' would leave out everything; give paths relative to the repository root" }
+                ":(exclude,top,literal)$path"
+            })
+        $now = Get-Snapshot
+        Invoke-Git (@('-c', 'core.quotePath=false', 'diff', '--no-ext-diff', '--no-color', '--name-status', '--no-renames', '--ignore-submodules=all', $base, $now, '--', '.') + $exclude)
     }
     'restore' {
         if (-not $rest.Count) { Stop-With 'restore needs a checkpoint id' }
         $id = [string]$rest[0]
-        $target = Invoke-Git 'rev-parse', '-q', '--verify', "$refs/$id^{commit}" -Quiet
+        $target = Invoke-Git 'rev-parse', '-q', '--verify', "$refs/$id^{tree}" -Quiet
         if (-not $target) { Stop-With "no checkpoint called '$id'" }
         $now = Get-Snapshot
+        $blocked = @(Get-Blocker $target $now)
+        if ($blocked.Count) {
+            Stop-With "refused, nothing was changed. These are in the way and in no backup, because git ignores them:`n$($blocked -join "`n")`nAsk the user to move them first."
+        }
         if ($rest.Count -lt 2 -or $rest[1] -ne '--approved') {
-            "Restoring $id would undo these changes (A = file would be deleted):"
-            Invoke-Git '-c', 'core.quotePath=false', 'diff', '--name-status', '--no-renames', $target, $now
+            "Restoring $id would undo these changes (A = file would be deleted, D = file would come back):"
+            Compare-Tree $target $now @('--name-status')
+            $savedIn = @(Invoke-Git 'log', '-1', '--format=%b', "$refs/$id" | Where-Object { $_ -like 'folder: *' }) -replace '^folder: ', ''
+            if ("$savedIn" -ne "$top") { "Note: this checkpoint was made in another folder: $savedIn" }
             'Nothing was changed. After the user approves, run it again with --approved.'
             Stop-With '' 3
         }
-        $safety = Save-Checkpoint "before restoring $id"
-        $added = (Invoke-Git 'diff', '--name-only', '-z', '--no-renames', '--diff-filter=A', $target, $now) -join "`n"
-        foreach ($path in $added.Split([char]0)) {
-            if ($path) { [System.IO.File]::Delete((Join-Path $top $path)) }
+        $copy = Save-Checkpoint "before restoring $id"
+        if ((Invoke-Git 'rev-parse', '-q', '--verify', "$refs/$copy^{tree}" -Quiet) -ne $now) { Stop-With 'nothing was changed: files are being edited right now' }
+        $safety = $copy
+        foreach ($path in Get-ChangedPath $target $now 'A') {
+            try { [System.IO.File]::Delete((Join-Path $top $path)) } catch { Stop-With "could not delete $path" }
         }
-        Remove-Item -LiteralPath $index -Force -ErrorAction SilentlyContinue
-        Invoke-WithIndex 'read-tree', $target | Out-Null
-        Invoke-WithIndex 'checkout-index', '--all', '--force' | Out-Null
-        if ((Get-Snapshot) -ne (Invoke-Git 'rev-parse', "$target^{tree}")) {
-            Stop-With "the files do not match the checkpoint; the earlier state is saved as $safety"
-        }
-        "Restored $id and checked that every file matches. Undo with: restore $safety"
-        $was = Invoke-Git 'rev-parse', '-q', '--verify', "$target^" -Quiet
+        Clear-Index
+        Invoke-Git 'read-tree', $target -OwnIndex | Out-Null
+        $write = @(Get-ChangedPath $target $now 'DMT')
+        if ($write.Count) { Send-Git (($write -join "`0") + "`0") 'checkout-index --force -z --stdin' }
+        if ((Get-Snapshot) -ne $target) { Stop-With 'the files do not match the checkpoint' }
+        $safety = $null
+        "Restored $id and checked it. The files from before are saved as $copy; go back with: restore $copy"
+        $was = Invoke-Git 'rev-parse', '-q', '--verify', "$refs/$id^" -Quiet
         $head = Invoke-Git 'rev-parse', '-q', '--verify', 'HEAD^{commit}' -Quiet
         if ("$was" -ne "$head") { "Note: commits made since then are still on the branch (it was at $was, now $head)." }
     }

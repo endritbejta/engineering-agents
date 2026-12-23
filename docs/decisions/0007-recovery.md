@@ -17,7 +17,10 @@ session never finished them, and one reported the work as complete. Claude Code'
 2. **Checkpoints.** A script snapshots the working files into a commit under
    `refs/engineering-team/checkpoints/`, using its own index, so files, staged changes,
    branches and the stash stay as they are. Restoring first shows what would be undone,
-   needs `--approved`, saves the current state, and verifies every file afterwards.
+   needs `--approved`, proves that a copy of the current files exists, changes only the
+   files that differ, and checks the result. It refuses when an ignored file, which is
+   in no copy, is in the way. An independent review reproduced four ways in which the
+   first version lost files; each is now a test in `tests/checkpoint.py`.
 3. **Failure ladder.** Same agent with the failure; stronger new agent; new plan;
    ask. A resumed agent cannot change model, so a stronger one has to be new.
 

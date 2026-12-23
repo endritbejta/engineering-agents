@@ -161,8 +161,9 @@ Git ignores the folder.
 
 Before risky steps the lead saves a checkpoint of your files, including
 uncommitted and new ones. Ask it to "go back to the checkpoint": it shows what
-that would undo and waits for your approval. Going back can itself be undone.
-Checkpoints do not cover files git ignores, databases, or commits already made.
+that would undo and waits for your approval. The files from before are saved
+first, so you can return to them, and it refuses if a file it cannot save is in
+the way. Checkpoints do not cover files git ignores, submodules or databases.
 Claude Code's own `/rewind` does not restore files that specialists changed.
 
 ### Make the team available to everyone in a repository
