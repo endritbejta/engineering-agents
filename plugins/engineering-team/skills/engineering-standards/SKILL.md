@@ -1,6 +1,6 @@
 ---
 name: engineering-standards
-description: The shared engineering standards every agent on the engineering team follows - principles, code quality, testing and regression prevention, security baseline, domain checklists, git practice, team and delegation rules, autonomy and approval rules, definition of done, and report templates. Load before planning, writing, reviewing or approving code in any repository.
+description: The shared engineering standards every agent on the engineering team follows - principles, code quality, testing and regression prevention, security baseline, domain checklists, git practice, project knowledge, team and delegation rules, autonomy and approval rules, definition of done, and report templates. Load before planning, writing, reviewing or approving code in any repository.
 user-invocable: true
 ---
 
@@ -59,7 +59,9 @@ A task is done only when all of these hold. Code written is not work completed.
 - The change has been reviewed: independently for Medium and Large tasks,
   by self-review of the diff for Trivial and Small ones.
 - No known critical regression remains; the diff contains nothing outside scope.
-- Documentation the change made wrong has been updated.
+- Documentation the change made wrong has been updated. Instruction files
+  (`CLAUDE.md`, rules and what they import) are the exception: propose the
+  change. Medium and Large work always checks them (knowledge.md).
 - Remaining limitations, risks and unverified points are stated explicitly.
 
 Anything less is reported as partial or blocked, with the reason.
@@ -77,6 +79,7 @@ Read the file that matches what you are doing. Each is short.
 | [domains.md](domains.md) | APIs, databases, frontend/accessibility, infrastructure, performance |
 | [git-and-delivery.md](git-and-delivery.md) | Branching, committing, PRs, documentation updates |
 | [team.md](team.md) | Roles, complexity tiers, delegation, briefs, model and effort selection |
+| [knowledge.md](knowledge.md) | Writing or updating instruction files such as `CLAUDE.md`; finishing Medium or Large work |
 | [recovery.md](recovery.md) | Large or interrupted work: saved plans, failed tasks, checkpoints, scope check |
 | [autonomy-and-approvals.md](autonomy-and-approvals.md) | Before any destructive, irreversible, production or out-of-scope action |
 

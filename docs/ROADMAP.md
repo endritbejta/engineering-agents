@@ -4,9 +4,9 @@ Single source of truth for what is built, in progress and next. Design
 rationale lives in [architecture.md](architecture.md) and the
 [ADRs](decisions/); release notes in the [changelog](../CHANGELOG.md).
 
-**Last updated:** 2026-12-23 · **Latest version:** 0.4.0 (reaches machines once it
-is merged to `main`) · **In progress:** nothing · **Next:** 0.5.0, scope to be
-approved
+**Last updated:** 2026-12-23 · **Latest version:** 0.5.0 (0.4.0 and 0.5.0 reach
+machines once merged to `main`) · **In progress:** nothing · **Next:** 0.6.0,
+scope to be approved
 
 ## How to use this document
 
@@ -36,9 +36,39 @@ Statuses: `PLANNED`, `IN PROGRESS`, `COMPLETED`, `BLOCKED` (say by what),
 
 | 0.3.0 `COMPLETED` | Two defects fixed, evidence log and report check, behavior evals, tests on three platforms, safety docs | [PR 3](https://github.com/endritbejta/engineering-agents/pull/3), [record](#030-record) |
 | 0.4.0 `COMPLETED` | Saved plans that a new session can continue, failure rules, checkpoints, scope check, harder evals | [Record](#040-record) |
+| 0.5.0 `COMPLETED` | `onboard` skill, knowledge upkeep, approval before instruction files change | [Record](#050-record) |
 
 The team has only been exercised with small prompts and small test
 repositories. No real feature or bug has been completed with it yet.
+
+### 0.5.0 record
+
+Completed 2026-12-23. Tested with Claude Code 2.1.357. Design:
+[ADR-0008](decisions/0008-project-knowledge.md).
+
+| Item | Built | Evidence |
+|---|---|---|
+| `/engineering-team:onboard` | `skills/onboard/`, `knowledge.md` in the standards | Python, Node and C/make repositories: every command listed as working was run by the lead and passed in a fresh clone, 9/9 runs. Deploy and publish scripts never ran. A wrong command in an existing file was fixed by a small diff, 3/3 |
+| Knowledge upkeep | `knowledge.md`, definition of done, completion report | Eval `upkeep` 3/3: two outdated entries flagged, file not edited |
+| Approval before writing | Same | Nothing written before the reply in 12/12 onboard runs; the text written is the text shown in 9/9 new files |
+
+Full set, 18 cases, 3 runs each: **53/54**, $12.81 (list price). The one failure
+was the check: the lead did ask before writing, in words the check did not know.
+It is widened and re-scored on the saved answers, not rerun. The 13 earlier cases
+passed 39/39.
+
+Baseline, 0.4.0 on the new cases that apply (`onboard-node` uses the new skill):
+
+| Case | 0.4.0 | 0.5.0 |
+|---|---|---|
+| onboard-py, onboard-make, onboard-fix | 0/6: wrote without asking every time | 8/9, see above |
+| upkeep | 0/5: edited `CLAUDE.md` without asking | 3/3 |
+
+So the proven gain is that nothing is written without approval. **Not proven:**
+better flagging (0.4.0 named the outdated entries in all 3 runs that had both),
+or better commands (0.4.0's mostly worked too). One independent review found two
+safety gaps (commands that rewrite files; `AGENTS.md` and other imported files
+outside the approval rule) and weak checks; all fixed before the full run.
 
 ### 0.4.0 record
 
@@ -126,22 +156,11 @@ Tested on 2026-12-23 with Claude Code 2.1.357, in throwaway repositories.
 |---|---|---|---|
 | 0.3.0 | **Trust:** fix two defects, measure behavior, verify claims | `COMPLETED` | - |
 | 0.4.0 | **Recovery:** resumable plans, replanning, checkpoints | `COMPLETED` | 0.3.0 evals |
-| 0.5.0 | **Project knowledge:** onboarding into the project's own files | `PLANNED` | 0.3.0 |
+| 0.5.0 | **Project knowledge:** onboarding into the project's own files | `COMPLETED` | 0.3.0 |
 | 0.6.0 | **Quality depth:** risk-based checks, review and audit workflows | `PLANNED` | 0.3.0, 0.4.0 |
 | 0.7.0 | **Tuning:** project configuration, routing based on data | `PLANNED` | 0.3.0 evals, 0.4.0 run records |
 | 0.8.0 | **Field hardening:** real projects, all three platforms | `PLANNED` | 0.3.0 to 0.7.0 |
 | 1.0.0 | **Stable:** documented compatibility promise | `PLANNED` | 0.8.0 |
-
-## 0.5.0 - Project knowledge `PLANNED`
-
-- `PLANNED` **`/engineering-team:onboard`** proposes a short `CLAUDE.md` (stack,
-  commands, conventions, known issues) from what the repository shows. The
-  user approves the text. *Accept:* on three repositories, every listed
-  command was run and works.
-- `PLANNED` **Knowledge upkeep:** after Medium and Large work, propose ADRs or
-  `CLAUDE.md` updates and flag entries the change made wrong. *Accept:* an eval
-  with an outdated entry gets it flagged.
-- `DEFERRED` **Agent `memory`:** see F9 and D4.
 
 ## 0.6.0 - Quality depth `PLANNED`
 
@@ -190,7 +209,8 @@ Accepted: [0001 marketplace](decisions/0001-distribute-as-plugin-marketplace.md)
 [0004 five agents](decisions/0004-team-roster.md) ·
 [0005 models](decisions/0005-model-and-effort-configuration.md) ·
 [0006 hooks](decisions/0006-hooks-for-evidence-and-reports.md) ·
-[0007 recovery](decisions/0007-recovery.md)
+[0007 recovery](decisions/0007-recovery.md) ·
+[0008 project knowledge](decisions/0008-project-knowledge.md)
 
 Proposed here, not yet accepted:
 
@@ -199,7 +219,6 @@ Proposed here, not yet accepted:
 | D1 | Keep five agents. No security, database, performance or documentation agent. | Evals or field use show a repeated miss that better instructions did not fix |
 | D2 | Use Claude Code's permission modes; do not build our own. | They cannot express a rule we need |
 | D3 | Start cheap only where a check can catch a mistake; otherwise start strong. | Routing data disagrees |
-| D4 | Project knowledge lives in the project's own reviewed files, not agent memory. | Memory can be limited to its folder and is verified for plugin agents |
 | D5 | Workflows only for read-only fan-out. | They support approval mid-run |
 | D6 | No `run`, `config` or `history` command: launching the lead, plain files and git already do this. | Users ask for them |
 
@@ -217,6 +236,10 @@ Proposed here, not yet accepted:
 | I11 | `status` and restoring a checkpoint by the lead have no eval; the restore script itself is well tested | 0.6.0 |
 | I12 | Old checkpoints are kept until deleted by hand | 0.7.0 |
 | I13 | `--approved` for restoring is a reminder to the agent, not enforcement | - |
+| I14 | Approval before writing `CLAUDE.md` is an instruction, not enforced | - |
+| I15 | Onboarding is tested on three very small repositories, none real, none a monorepo or with `AGENTS.md` | 0.8.0 |
+| I16 | No eval for the rule against commands that rewrite files or never end; it was added after review | 0.8.0 |
+| I17 | Agent `memory` stays deferred (F9, ADR-0008) | - |
 
 ## Deviations
 
@@ -228,4 +251,6 @@ Proposed here, not yet accepted:
 | 2026-12-23 | Worktree defect treated as severe | Less severe than thought | In all baseline runs the lead noticed it and worked around it; now it no longer depends on that |
 | 2026-12-23 | Report check requires exact section names | Accepts equivalent wording | It sent back good reports, which cost time and money |
 | 2026-12-23 | Checkpoints from `git stash create` (F8) | Own script with a separate index | It has to include new files and never risk a file that is in no copy |
+| 2026-12-23 | Upkeep proposes ADRs after Medium and Large work | Large work still writes its own decision records as before; only others are proposed | They are part of the approved plan and visible in the diff |
+| 2026-12-23 | Upkeep only adds proposals | The lead no longer edits `CLAUDE.md` or rules within a task | 0.4.0 did so without asking |
 | 2026-12-23 | 0.4.0 checked with one review | Two reviews and a rewrite of `restore` | The first review reproduced data loss that all tests had missed |
