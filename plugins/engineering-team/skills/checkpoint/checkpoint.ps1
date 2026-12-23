@@ -17,7 +17,7 @@ function Clear-Index { if ($index) { Remove-Item -LiteralPath $index, "$index.lo
 
 function Stop-With([string]$Message, [int]$Code = 1) {
     Clear-Index
-    if ($safety) { $Message = "stopped part way: $Message. The files from before are saved as $safety; go back with: restore $safety --approved" }
+    if ($safety) { $Message = "stopped part way: $Message. The files from before are saved as $safety; go back with: restore $safety" }
     if ($Message) { [Console]::Error.WriteLine("checkpoint: $Message") }
     exit $Code
 }
@@ -53,10 +53,11 @@ function Send-Git([string]$Text, [string]$Command) {
 
 # Prints the tree of the working files as they are now, and leaves it in the
 # separate index. See snapshot in checkpoint.sh.
-function Get-Snapshot {
+function Get-Snapshot([string]$From) { # a tree to start from instead of the real index
     Clear-Index
     $entries = @(Invoke-Git '-c', 'core.quotePath=true', 'ls-files', '--stage' | Where-Object { $_ -notlike '160000 *' })
-    if ($entries.Count) { Send-Git (($entries -join "`n") + "`n") 'update-index --index-info' }
+    if ($From) { Invoke-Git 'read-tree', $From -OwnIndex | Out-Null }
+    elseif ($entries.Count) { Send-Git (($entries -join "`n") + "`n") 'update-index --index-info' }
     Invoke-Git '-c', 'advice.addEmbeddedRepo=false', '-c', 'core.safecrlf=false', 'add', '-A', '.' -OwnIndex | Out-Null
     $repos = @(Invoke-Git '-c', 'core.quotePath=true', 'ls-files', '--stage' -OwnIndex | Where-Object { $_ -like '160000 *' } |
             ForEach-Object { $_ -replace '^160000 ([0-9a-f]*) [0-3]\t', "0 `$1`t" })
@@ -88,22 +89,49 @@ function Get-ChangedPath([string]$From, [string]$To, [string]$Kind) {
     return @($names.Split([char]0) | Where-Object { $_ })
 }
 
+# 'none', 'folder', or 'other' for a file or any kind of link.
+function Get-Kind([string]$Path) {
+    try { $attributes = [System.IO.File]::GetAttributes((Join-Path $top $Path)) }
+    catch [System.IO.FileNotFoundException], [System.IO.DirectoryNotFoundException] { return 'none' }
+    catch { return 'other' }
+    if (($attributes -band [System.IO.FileAttributes]::Directory) -and -not ($attributes -band [System.IO.FileAttributes]::ReparsePoint)) { return 'folder' }
+    return 'other'
+}
+
 # What a restore would overwrite without having a copy. See in_the_way in
 # checkpoint.sh.
 function Get-Blocker([string]$Target, [string]$Now) {
     $found = @()
     foreach ($path in Get-ChangedPath $Target $Now 'D') {
-        $part = $path
-        while ($part) {
-            $full = Join-Path $top $part
-            if ((Test-Path -LiteralPath $full) -and ($part -eq $path -or -not (Test-Path -LiteralPath $full -PathType Container))) {
-                $found += @(Invoke-Git '--literal-pathspecs', '-c', 'core.quotePath=false', 'ls-files', '--others', '--', $part -OwnIndex)
+        $parts = $path.Split('/')
+        $part = ''
+        $open = $true # nothing found above the path that settles it
+        for ($i = 0; $open -and $i -lt $parts.Count - 1; $i++) {
+            $part = if ($part) { "$part/$($parts[$i])" } else { $parts[$i] }
+            $kind = Get-Kind $part
+            if ($kind -eq 'other') {
+                if (-not (Invoke-Git '--literal-pathspecs', 'ls-files', '--error-unmatch', '--', $part -Quiet -OwnIndex)) { $found += $part }
             }
-            $cut = $part.LastIndexOf('/')
-            $part = if ($cut -gt 0) { $part.Substring(0, $cut) } else { '' }
+            elseif ($kind -eq 'folder' -and (Get-Kind "$part/.git") -ne 'none') { $found += "$part (a repository of its own)" }
+            elseif ($kind -eq 'folder') { continue }
+            $open = $false
         }
+        if (-not $open) { continue }
+        $kind = Get-Kind $path
+        if ($kind -eq 'other') { $found += $path }
+        elseif ($kind -eq 'folder') { $found += @(Invoke-Git '--literal-pathspecs', '-c', 'core.quotePath=false', 'ls-files', '--others', '--', $path -OwnIndex) }
     }
     return @($found | Where-Object { $_ } | Sort-Object -Unique)
+}
+
+function Remove-Path([string]$Path) {
+    $full = Join-Path $top $Path
+    $attributes = [System.IO.File]::GetAttributes($full)
+    if ($attributes -band [System.IO.FileAttributes]::Directory) { [System.IO.Directory]::Delete($full) } # a link to a folder
+    else {
+        [System.IO.File]::SetAttributes($full, [System.IO.FileAttributes]::Normal)
+        [System.IO.File]::Delete($full)
+    }
 }
 
 $top = Invoke-Git 'rev-parse', '--show-toplevel' -Quiet
@@ -141,7 +169,7 @@ switch ($command) {
         $now = Get-Snapshot
         $blocked = @(Get-Blocker $target $now)
         if ($blocked.Count) {
-            Stop-With "refused, nothing was changed. These are in the way and in no backup, because git ignores them:`n$($blocked -join "`n")`nAsk the user to move them first."
+            Stop-With "refused, nothing was changed. These are in the way and in no backup, because git ignores them or they belong to another repository:`n$($blocked -join "`n")`nAsk the user to move them first."
         }
         if ($rest.Count -lt 2 -or $rest[1] -ne '--approved') {
             "Restoring $id would undo these changes (A = file would be deleted, D = file would come back):"
@@ -155,13 +183,13 @@ switch ($command) {
         if ((Invoke-Git 'rev-parse', '-q', '--verify', "$refs/$copy^{tree}" -Quiet) -ne $now) { Stop-With 'nothing was changed: files are being edited right now' }
         $safety = $copy
         foreach ($path in Get-ChangedPath $target $now 'A') {
-            try { [System.IO.File]::Delete((Join-Path $top $path)) } catch { Stop-With "could not delete $path" }
+            try { Remove-Path $path } catch { Stop-With "could not delete $path" }
         }
         Clear-Index
         Invoke-Git 'read-tree', $target -OwnIndex | Out-Null
         $write = @(Get-ChangedPath $target $now 'DMT')
         if ($write.Count) { Send-Git (($write -join "`0") + "`0") 'checkout-index --force -z --stdin' }
-        if ((Get-Snapshot) -ne $target) { Stop-With 'the files do not match the checkpoint' }
+        if ((Get-Snapshot $target) -ne $target) { Stop-With 'the files do not match the checkpoint' }
         $safety = $null
         "Restored $id and checked it. The files from before are saved as $copy; go back with: restore $copy"
         $was = Invoke-Git 'rev-parse', '-q', '--verify', "$refs/$id^" -Quiet

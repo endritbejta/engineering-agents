@@ -4,7 +4,7 @@
     python3 tests/checkpoint.py sh
     python tests/checkpoint.py powershell -NoProfile -ExecutionPolicy Bypass -File
 """
-import os, subprocess, sys, tempfile
+import os, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 SHELL = sys.argv[1:] or ["sh"]
@@ -140,6 +140,53 @@ with tempfile.TemporaryDirectory() as tmp:
     put("a/b.txt", "b\n"); one = cp("save")[1]
     os.remove(repo / "a/b.txt"); (repo / "a").rmdir(); put(".gitignore", "a\n"); put("a", "ignored file\n")
     refused("refuses when an ignored file is in a folder's place", one, "a")
+
+    for deep in ("", "q/"):
+        fresh("own repository " + deep.strip("/"))
+        put(f"sub/{deep}x", "old\n"); one = cp("save")[1]
+        subprocess.run(["git", "init", "-q", str(repo / "sub")], check=True)
+        put(f"sub/{deep}x", "new and in no backup\n")
+        refused(f"refuses to write into a folder that is a repository now (sub/{deep}x)", one, "sub")
+
+    if os.name != "nt" or SHELL[0] != "sh":
+        fresh("linked parent")
+        put("a/b.txt", "b\n"); one = cp("save")[1]
+        os.remove(repo / "a/b.txt"); (repo / "a").rmdir()
+        outside = Path(tmp).resolve() / "outside"; outside.mkdir()
+        (outside / "b.txt").write_bytes(b"outside the repository\n")
+        put(".gitignore", "/a\n")
+        if os.name == "nt":
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(repo / "a"), str(outside)], check=True, capture_output=True)
+        else:
+            os.symlink(outside, repo / "a")
+        r = cp("restore", one, "--approved")
+        check("refuses when an ignored link is in a folder's place", r[0] == 1 and (outside / "b.txt").read_bytes() == b"outside the repository\n" and os.path.lexists(repo / "a"), r)
+        if os.name == "nt":
+            os.rmdir(repo / "a")  # before clean-up follows it
+
+    fresh("forced")
+    put(".gitignore", "i.txt\n"); put("i.txt", "forced\n"); git("add", "-Af"); git("commit", "-qm", "i")
+    one = cp("save")[1]; git("rm", "-q", "i.txt")
+    r = cp("restore", one, "--approved")
+    check("a tracked file that is ignored comes back without a false alarm", r[0] == 0 and files()["i.txt"] == b"forced\n", r)
+
+    fresh("read-only")
+    one = cp("save")[1]
+    put("extra.txt", "x\n"); (repo / "extra.txt").chmod(0o444)
+    r = cp("restore", one, "--approved")
+    check("a read-only file can be removed", r[0] == 0 and "extra.txt" not in files(), r)
+
+    if "-File" not in SHELL and os.name != "nt":
+        for tool in ("xargs", "diff"):
+            fresh("broken " + tool)
+            put("data", "old\n"); one = cp("save")[1]
+            put(".gitignore", "data\n"); put("data", "new and in no backup\n")
+            fake = Path(tmp) / ("fake-" + tool); fake.mkdir()
+            name, body = ("xargs", "exit 1") if tool == "xargs" else ("git", 'case " $* " in *" --diff-filter=D "*) exit 1 ;; esac\nexec ' + shutil.which("git") + ' "$@"')
+            (fake / name).write_text(f"#!/bin/sh\n{body}\n"); (fake / name).chmod(0o755)
+            env = dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}")
+            p = subprocess.run([*SHELL, SCRIPT, "restore", one, "--approved"], cwd=repo, capture_output=True, env=env)
+            check(f"stops when the safety check itself fails ({tool})", p.returncode == 1 and files()["data"] == b"new and in no backup\n", p)
 
     fresh("same size")
     stat = os.stat(repo / "f.txt")

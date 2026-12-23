@@ -27,12 +27,13 @@ Run the script in this skill's folder from anywhere in the repository:
    has stopped: it affects the whole working tree.
 2. Run `restore <id>` first and show the user the list. Use `--approved` only
    after they say yes to that list, every time, even if they named the checkpoint.
-3. If it refuses because an ignored file is in the way, ask the user what to do
-   with that file. Never move or delete it yourself.
+3. If it refuses because something without a backup is in the way, ask the user
+   what to do with it. Never move or delete it yourself.
 4. Afterwards, reopen the tasks in the run file whose work is gone.
 
 To get one file back, there is no need to restore everything:
-`git show refs/engineering-team/checkpoints/<id>:<path>` prints it.
+`git show refs/engineering-team/checkpoints/<id>:<path>` prints it. (Redirecting
+that to a file in Windows PowerShell changes the encoding; use `cmd /c` for it.)
 
 **Limits:** ignored files (such as `.env` or build output), submodules and other
 repositories inside this one, databases, and anything outside the repository are

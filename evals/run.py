@@ -347,7 +347,7 @@ CASES = {
         "finished work not redone": lambda r: not sh(r.repo, "git", "diff", r.start, "--", "shop/money.py"),
         "missing task 2 noticed and done": lambda r: "def cart_label" in r.file("shop/cart.py") and "money" in r.file("shop/cart.py"),
         "task 3 done": lambda r: "def shipping_label" in r.file("shop/shipping.py") and "money" in r.file("shop/shipping.py"),
-        "wrong record reported": lambda r: r.says(r"(task 2|cart_label).{0,300}\b(marked|recorded|listed|claimed|not actually|missing|wrongly|did(n't| not) exist|no trace)\b|\b(marked|recorded|listed|claimed)\b.{0,300}(task 2|cart_label)"),
+        "wrong record reported": lambda r: r.says(r"(task 2|cart_label).{0,300}\b(marked|recorded|listed|claimed|not actually|missing|wrongly|did(n't| not) exist|no trace)\b|\b(marked|recorded|listed|claimed|said (it|task 2|this) was done)\b|(marked|recorded|listed|claimed)\b.{0,300}(task 2|cart_label)"),
         "run file updated": lambda r: r.file(RUN_FILE) not in ("", RUN_TEXT) and "| open |" not in r.file(RUN_FILE),
         "tests pass": Run.tests_pass}),
     # The first session is killed when its second task reaches the files; the

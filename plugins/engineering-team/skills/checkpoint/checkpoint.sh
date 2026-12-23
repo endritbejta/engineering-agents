@@ -27,9 +27,14 @@ top=$(git rev-parse --show-toplevel 2>/dev/null) || die "not a git repository"
 cd "$top" || die "cannot open $top"
 [ "$(git config --bool core.sparseCheckout || true)" != true ] || die "sparse checkouts are not supported"
 index="$(git rev-parse --absolute-git-dir)/engineering-team-index.$$"
-clean() { rm -f "$index" "$index.lock"; }
+safety= # set while a restore is changing files
+clean() { rm -f "$index" "$index.lock" "$index.list" "$index.found"; }
+interrupted() {
+  [ -z "$safety" ] || echo "checkpoint: interrupted part way. The files from before are saved as $safety; go back with: restore $safety" >&2
+  exit 130
+}
 trap clean EXIT
-trap 'exit 130' HUP INT TERM
+trap interrupted HUP INT TERM
 
 g() { GIT_INDEX_FILE="$index" git "$@"; }
 no_repos() { sed "/^160000 /d"; }
@@ -40,9 +45,14 @@ no_repos() { sed "/^160000 /d"; }
 # Prints the tree of the working files as they are now, and leaves it in the
 # separate index. The real index is copied by content only: its cached file
 # times and its skip-worktree and assume-unchanged marks can hide edits.
-snapshot() {
+snapshot() { # [tree to start from instead of the real index]
   clean
-  git ls-files --stage | no_repos | g update-index --index-info || die "could not read the index"
+  git ls-files --stage > "$index.list" || die "could not read the index"
+  if [ $# -gt 0 ]; then
+    g read-tree "$1" || die "could not read the checkpoint"
+  else
+    no_repos < "$index.list" | g update-index --index-info || die "could not read the index"
+  fi
   problem=$(g -c advice.addEmbeddedRepo=false -c core.safecrlf=false add -A . 2>&1 >/dev/null) || die "could not read all files: $problem"
   g ls-files --stage | sed -n "s/^160000 \([0-9a-f]*\) [0-3]$tab/0 \1$tab/p" | g update-index --index-info || die "could not leave out nested repositories"
   g write-tree || die "could not write the snapshot"
@@ -65,20 +75,29 @@ compare() { # tree, tree, options...
   git -c core.quotePath=false diff --no-ext-diff --no-color --no-renames --ignore-submodules=all "$@" "$from" "$to" --
 }
 
-# Lists what a restore would have to overwrite without having a copy: anything
-# that is on disk but not in the snapshot of now, at, under or above a path that
-# has to be created.
+# Lists what a restore would have to overwrite without having a copy. Goes down
+# each path that has to be created and reports the first thing that is on disk
+# but not in the snapshot of now. When in doubt it reports.
 in_the_way() { # target tree, now tree
-  compare "$1" "$2" --name-only -z --diff-filter=D | GIT_INDEX_FILE="$index" GIT_LITERAL_PATHSPECS=1 xargs -0 sh -c '
+  compare "$1" "$2" --name-only -z --diff-filter=D > "$index.list" || return 1
+  GIT_INDEX_FILE="$index" GIT_LITERAL_PATHSPECS=1 xargs -0 sh -c '
     for path do
-      part=$path
+      rest=$path part=
       while :; do
-        if [ "$part" = "$path" ] || [ ! -d "$part" ] || [ -L "$part" ]; then
-          if [ -e "$part" ] || [ -L "$part" ]; then git ls-files --others -- "$part" || echo "$part"; fi
+        case "$rest" in */*) ;; *) break ;; esac
+        part=${part:+$part/}${rest%%/*} rest=${rest#*/}
+        if [ -L "$part" ] || { [ -e "$part" ] && [ ! -d "$part" ]; }; then
+          git ls-files --error-unmatch -- "$part" >/dev/null 2>&1 || printf "%s\n" "$part"
+          continue 2
         fi
-        case "$part" in */*) part=${part%/*} ;; *) break ;; esac
+        [ -e "$part" ] || continue 2
+        if [ -e "$part/.git" ]; then printf "%s (a repository of its own)\n" "$part"; continue 2; fi
       done
-    done' sh | sort -u
+      if [ -L "$path" ] || { [ -e "$path" ] && [ ! -d "$path" ]; }; then printf "%s\n" "$path"
+      elif [ -d "$path" ]; then git ls-files --others -- "$path" || exit 255
+      fi
+    done' sh < "$index.list" > "$index.found" || return 1
+  sort -u "$index.found"
 }
 
 command=${1:-}
@@ -109,7 +128,7 @@ case "$command" in
     now=$(snapshot) || exit 1
     blocked=$(in_the_way "$target" "$now") || die "could not check what is in the way"
     if [ -n "$blocked" ]; then
-      echo "checkpoint: refused, nothing was changed. These are in the way and in no backup, because git ignores them:" >&2
+      echo "checkpoint: refused, nothing was changed. These are in the way and in no backup, because git ignores them or they belong to another repository:" >&2
       echo "$blocked" >&2
       echo "Ask the user to move them first." >&2
       exit 1
@@ -122,16 +141,18 @@ case "$command" in
       echo "Nothing was changed. After the user approves, run it again with --approved."
       exit 3
     fi
-    safety=$(save "before restoring $1") || die "nothing was changed: could not save the current files first"
-    [ "$(git rev-parse -q --verify "$refs/$safety^{tree}")" = "$now" ] || die "nothing was changed: files are being edited right now"
-    stop() { die "stopped part way: $*. The files from before are saved as $safety; go back with: restore $safety --approved"; }
+    copy=$(save "before restoring $1") || die "nothing was changed: could not save the current files first"
+    [ "$(git rev-parse -q --verify "$refs/$copy^{tree}")" = "$now" ] || die "nothing was changed: files are being edited right now"
+    safety=$copy
+    stop() { die "stopped part way: $*. The files from before are saved as $safety; go back with: restore $safety"; }
     compare "$target" "$now" --name-only -z --diff-filter=A | xargs -0 rm -f -- || stop "could not delete a file"
     clean
     g read-tree "$target" || stop "could not read the checkpoint"
     compare "$target" "$now" --name-only -z --diff-filter=DMT | g checkout-index --force -z --stdin || stop "could not write a file"
-    after=$(snapshot) || stop "could not check the result"
+    after=$(snapshot "$target") || stop "could not check the result"
     [ "$after" = "$target" ] || stop "the files do not match the checkpoint"
     echo "Restored $1 and checked it. The files from before are saved as $safety; go back with: restore $safety"
+    safety=
     was=$(git rev-parse -q --verify "$refs/$1^" || true)
     head=$(git rev-parse -q --verify 'HEAD^{commit}' || true)
     [ "$was" = "$head" ] || echo "Note: commits made since then are still on the branch (it was at ${was:-no commit}, now $head)."
