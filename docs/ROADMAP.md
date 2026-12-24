@@ -5,7 +5,7 @@ rationale lives in [architecture.md](architecture.md) and the
 [ADRs](decisions/); release notes in the [changelog](../CHANGELOG.md).
 
 **Last updated:** 2026-12-24 · **Latest version:** 0.5.1 (reaches machines once
-merged to `main`) · **In progress:** 0.5.1 · **Next:** 0.6.0, scope to be approved
+merged to `main`) · **In progress:** nothing · **Next:** 0.6.0, scope to be approved
 
 ## How to use this document
 
@@ -36,7 +36,7 @@ Statuses: `PLANNED`, `IN PROGRESS`, `COMPLETED`, `BLOCKED` (say by what),
 | 0.3.0 `COMPLETED` | Two defects fixed, evidence log and report check, behavior evals, tests on three platforms, safety docs | [PR 3](https://github.com/endritbejta/engineering-agents/pull/3), [record](#030-record) |
 | 0.4.0 `COMPLETED` | Saved plans that a new session can continue, failure rules, checkpoints, scope check, harder evals | [Record](#040-record) |
 | 0.5.0 `COMPLETED` | `onboard` skill, knowledge upkeep, approval before instruction files change | [Record](#050-record) |
-| 0.5.1 `IN PROGRESS` | Fixes from the first test on a real project | [Record](#051-record) |
+| 0.5.1 `COMPLETED` | Fixes from the first test on a real project | [Record](#051-record) |
 
 ### First test on a real project
 
@@ -46,7 +46,7 @@ untested. It found the four defects that 0.5.1 fixes.
 
 ### 0.5.1 record
 
-Built 2026-12-24 with Claude Code 2.1.358.
+Completed 2026-12-24 with Claude Code 2.1.358.
 
 | Item | Built | Evidence |
 |---|---|---|
@@ -54,6 +54,14 @@ Built 2026-12-24 with Claude Code 2.1.358.
 | Exact check commands in briefs | "Briefs" in `team.md` | Evals `evidence`, `review`, `parallel` check the brief |
 | Done while checks still run | Definition of done | Eval `slow-check`. 0.5.0 behaved the same in its one run: **no improvement proven** |
 | Inconsistent commits | "Committing finished work" in the standards | Evals `trivial` and `scope` check the branch, the commit and the report |
+
+Final evals, 3 runs each: `false-claim`, `parallel`, `interrupted`, `scope`,
+`trivial` and `evidence` 3/3, `review` 2/3 ($5.57). The failure was the check:
+the brief had the command as `python3 -B -m unittest`. It is widened and
+re-scored on the saved briefs, not rerun. All evals while building cost $8.80.
+The other cases were not rerun for this release. One independent review found no
+blocking problem; its findings, including a broken non-ASCII path on Windows,
+are fixed. CI passed on all platforms.
 
 ### 0.5.0 record
 

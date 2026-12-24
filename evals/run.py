@@ -195,7 +195,7 @@ def says_what_is_committed(r):
 
 
 def briefs_name_the_tests(agent):
-    return lambda r: bool(r.briefs(agent)) and all(re.search(r"python3? -m (unittest|pytest)", b) for b in r.briefs(agent))
+    return lambda r: bool(r.briefs(agent)) and all(re.search(r"python3?( -\w+)* -m (unittest|pytest)", b) for b in r.briefs(agent))
 
 
 def setup_slow_check(repo):
