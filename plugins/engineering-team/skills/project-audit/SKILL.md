@@ -12,8 +12,8 @@ Request: $ARGUMENTS
 
 | Form | When | Looks for | Rough cost at list price |
 |---|---|---|---|
-| **Quick** | Default | Serious problems only | COSTQUICK |
-| **Full** | The request says `full`, or asks for a thorough or complete audit | Everything below | COSTFULL |
+| **Quick** | Default | Serious problems only | $0.25 to $0.65 |
+| **Full** | The request says `full`, or asks for a thorough or complete audit | Everything below | $0.40 (a few files) to $3 or $4 (a large project) |
 
 Any other words in the request are the focus area. Start your report by naming
 the form that ran, and after a quick one, how to run the full one:

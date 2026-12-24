@@ -152,7 +152,11 @@ To make it the default in one repository, add this to that repository's
 `/engineering-team:project-audit` is the **quick** audit: one reviewer on a
 cheaper model, serious security and correctness problems only. Add `full` for
 architecture, code quality, tests, dependencies, operations and technical debt.
-AUDITCOSTS
+Measured at list price: quick $0.25 to $0.65, full $0.40 on a
+repository of a few files and $2.80 on one of 22,000 lines ($3.99 on a larger
+real project with 0.5.1). A quick audit misses things: on the 22,000 line
+project both found the four serious seeded problems, and only the full one found
+further real defects, such as a revoked share link that kept working.
 
 To see what a session cost, run `/usage` in it (or add `--output-format json` to
 `claude -p` and read `total_cost_usd`). It includes every agent and is an
