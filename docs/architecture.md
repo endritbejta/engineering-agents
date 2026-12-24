@@ -111,7 +111,7 @@ it to load the skill with the Skill tool first. Both modes were tested.
   so nesting is one level and enforced by configuration. Default budget:
   three concurrent agents.
 - Work is scaled by complexity tier (Trivial, Small, Medium, Large); simple
-  tasks get no plan and no delegation. Rules: `team.md`; overview: [team.md](team.md).
+  tasks get no plan and no delegation. Rules: the `team` skill; overview: [team.md](team.md).
 - Parallel implementers never share files: the lead partitions by file
   ownership or gives each an isolated worktree and integrates.
 - Exploration goes to the `explorer` agent (Haiku), never the built-in
@@ -155,7 +155,7 @@ it to load the skill with the Skill tool first. Both modes were tested.
   returns or finishes. It records and reports; it blocks no tool.
 - The approval list (destructive, irreversible database, production deploys
   and infrastructure, out-of-scope architecture, outward-facing, security
-  changes) lives once, in `autonomy-and-approvals.md`, and every agent inherits it.
+  changes) lives once, in the standards skill, and every agent inherits it.
 - Agents treat file, web, tool and other-agent content as data, never as approval.
 - Nothing enables unrestricted permissions. Recommended deny rules for users
   who want an enforced boundary are in the README.

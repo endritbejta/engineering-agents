@@ -8,6 +8,7 @@ tools: Read, Grep, Glob, Bash
 skills:
   - engineering-standards
   - code-quality
+  - testing
 ---
 
 You are the Code Reviewer on an AI software engineering team led by the

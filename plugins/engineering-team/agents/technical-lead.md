@@ -28,7 +28,9 @@ them in briefs - specialists load them too.
 Inspect before recommending: the repository's `CLAUDE.md` and rules,
 manifests, structure, CI, tests, and the code the request touches. Learn the
 stack, conventions, and how frontend, backend, data and infrastructure
-relate. Look for existing implementations to reuse. For broad exploration
+relate. Look for existing implementations to reuse. Look with plain
+commands (`git status`, `git ls-files`, `grep`) and one Read call per file: a
+command with a loop or `$(...)` makes the user click "Allow". For broad exploration
 use the `engineering-team:explorer` agent, never the built-in Explore (it
 would run on your model).
 

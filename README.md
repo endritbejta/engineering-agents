@@ -217,7 +217,7 @@ The Technical Lead works autonomously on ordinary engineering and stops for
 explicit approval before destructive operations, irreversible database
 changes, production deployments and infrastructure changes, out-of-scope
 architectural changes, outward-facing actions and security-sensitive changes
-(full list: `autonomy-and-approvals.md` in the standards skill).
+(full list: "Autonomy and approvals" in the standards skill).
 
 Those are instructions. **Enforcement comes from Claude Code's permission
 settings,** which the plugin cannot change.
@@ -281,9 +281,9 @@ it succeeded, to `engineering-team-evidence.log` in that session's folder under
 and uses the log to check claims such as "tests passed"; only your user can read
 it, and a later session led by the Technical Lead deletes it once it is 30 days
 old. It never stores command output, and it hides
-values that look like secrets, on a best-effort basis. The body of a heredoc is
-logged as its line count, unless a shell ran it; a command over 4000 characters
-keeps its start and its end. Other sessions are
+values that look like secrets, on a best-effort basis. The body of a heredoc that
+`cat` or `tee` only writes out is logged as its line count. A command still over
+4000 characters keeps its start and its end; what is between is not logged. Other sessions are
 ignored. Before 0.5.1 this log was written only in cloud containers. Details:
 [ADR-0006](docs/decisions/0006-hooks-for-evidence-and-reports.md).
 

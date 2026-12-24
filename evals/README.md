@@ -48,7 +48,7 @@ in the default mode and counts every question, answering each with one "Allow".
 `--rules` adds the rules of [docs/permissions.md](../docs/permissions.md) first.
 About $0.50 a run.
 
-**When to run:** before each release, and after changing an agent, `team.md` or a
+**When to run:** before each release, and after changing an agent, the `team` skill or a
 workflow. Not on every push: it uses your Claude account. The full set (22
 cases, 3 runs each) costs about $15 at list prices (estimate, 2026-12-24). `--max-usd` caps
 each session started, and `--case` and `--runs` narrow it down.

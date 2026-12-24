@@ -65,7 +65,7 @@ When unsure between two tiers, pick the higher one for risk-related work
 
 1. Commit the team's work so far: a worktree never contains uncommitted changes.
    Do this even if it is unfinished, say so in the message, and finish it in a
-   later commit (the exception to the commit rule in SKILL.md).
+   later commit (the exception to the commit rule in engineering-standards).
    Leave uncommitted changes that the user made alone, and ask if the engineers
    need them.
 2. Start each engineer with `isolation: "worktree"`. Put the base commit (the
@@ -111,7 +111,7 @@ time, agent, agent id, status and command, separated by tabs.
   it was still running in the background, so its result is unknown. A pipe or
   `|| true` can hide a failure behind `ok`, so read the command too.
 - Commands are JSON-escaped and likely secrets read `[redacted]`. The body of a
-  heredoc reads `[N lines not shown]`, unless a shell ran it. A very long command
+  heredoc that `cat` or `tee` only wrote out reads `[N lines not shown]`. A very long command
   keeps its start and its end around `...[cut N characters]...`.
 - `INCOMPLETE` means a specialist finished without a complete report even after
   being asked again. Treat its work as unverified.

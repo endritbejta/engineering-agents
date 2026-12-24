@@ -40,43 +40,60 @@ redact() {
     -e "s/(sshpass +-p *)[^ ]+/\\1[redacted]/g"
 }
 
-# One readable line that never loses a command. A heredoc body is data, so only
-# its length is kept, unless a shell runs it; then a very long line keeps its
-# start and its end. Works on the JSON-escaped text, where a newline is \n.
+# One readable line. The body of a heredoc that cat or tee only writes out is
+# data, so its length is kept instead; anything else is kept as it is, so that a
+# command that ran is not hidden. A very long line keeps its start and its end.
+# Works on the JSON-escaped text, where a newline is \n.
 shorten() {
   LC_ALL=C awk '
     function add(x) { out = out (started++ ? "\\n" : "") x }
+    function count(text, mark,    copy) { copy = text; return gsub(mark, "", copy) }
+    BEGIN {
+      file = "[^ ;&|<>$`()\047\001#\\\\]+"
+      writer = "(cat|tee)( +-a)?( *>>? *" file "| +" file ")?"
+      opener = "(^|&& *|; *)" writer " *<<-?[ ]*(\047[A-Za-z0-9_.-]+\047|\\\\\"[A-Za-z0-9_.-]+\\\\\"|\001?[A-Za-z0-9_.-]+)( *>>? *" file ")? *$"
+    }
     {
       # Set escaped backslashes aside, so \\n is not read as a newline.
       parts = split($0, part, /\\\\/)
       text = part[1]
       for (i = 2; i <= parts; i++) text = text "\001" part[i]
       n = split(text, line, /\\n/)
-      out = ""; started = 0
+      out = ""; started = 0; single = 0; double = 0
       for (i = 1; i <= n; i++) {
-        add(line[i])
-        rest = line[i]; gsub(/<<</, " ", rest)
-        shell = (rest ~ /(^|[ |;&(\/])(sh|bash|zsh|dash|ksh|ssh|pwsh|powershell)([ <]|$)/)
-        last = i
-        while (match(rest, /<<-?[ ]*(\\"|\047|\001)?[A-Za-z_][A-Za-z0-9_]*/)) {
-          word = substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH)
-          tabs = (word ~ /^<<-/)
-          sub(/^<<-?[ ]*(\\"|\047|\001)?/, "", word)
-          for (end = last + 1; end <= n; end++) {
-            candidate = line[end]; sub(/\\r$/, "", candidate)
-            if (tabs) while (sub(/^\\t/, "", candidate)) { }
-            if (candidate == word) break
+        l = line[i]; add(l)
+        fold = 0
+        if (match(l, opener)) {
+          before = substr(l, 1, RSTART - 1)
+          # Inside a string or a comment it opens nothing.
+          if ((single + count(before, "\047")) % 2 == 0 && (double + count(before, "\\\\\"")) % 2 == 0 && index(before, "#") == 0) {
+            word = substr(l, RSTART); sub(/^.*<<-?[ ]*/, "", word)
+            tabs = (l ~ /<<-/)
+            sub(/ *>.*$/, "", word); sub(/ +$/, "", word)
+            quoted = (word ~ /\047|\\"|\001/)
+            gsub(/\047|\\"|\001/, "", word)
+            for (end = i + 1; end <= n; end++) {
+              candidate = line[end]; sub(/\\r$/, "", candidate)
+              if (tabs) while (sub(/^\\t/, "", candidate)) { }
+              if (candidate == word) break
+            }
+            fold = (end <= n)
+            # An unquoted delimiter lets the shell run $(...) in the body.
+            if (!quoted) for (k = i + 1; k < end && fold; k++) if (index(line[k], "$(") || index(line[k], "`")) fold = 0
           }
-          if (end > n) continue   # no end in sight: not a heredoc
-          if (shell) for (k = last + 1; k < end; k++) add(line[k])
-          else if (end > last + 1) add("[" (end - last - 1) " lines not shown]")
-          add(line[end])
-          last = end
         }
-        i = last
+        single += count(l, "\047"); double += count(l, "\\\\\"")
+        if (fold) {
+          if (end > i + 1) add("[" (end - i - 1) " lines not shown]")
+          add(line[end])
+          i = end
+        }
       }
-      if (length(out) > 4000)
-        out = substr(out, 1, 1500) " ...[cut " (length(out) - 4000) " characters]... " substr(out, length(out) - 2499)
+      if (length(out) > 4000) {
+        head = substr(out, 1, 1500); tail = substr(out, length(out) - 2499)
+        sub(/[\300-\377][\200-\277]*$/, "", head); sub(/^[\200-\277]+/, "", tail)   # no half characters
+        out = head " ...[cut " (length(out) - 4000) " characters]... " tail
+      }
       parts = split(out, part, /\001/)
       for (i = 1; i <= parts; i++) printf "%s%s", (i > 1 ? "\\\\" : ""), part[i]
       printf "\n"

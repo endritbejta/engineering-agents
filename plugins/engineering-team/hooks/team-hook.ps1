@@ -38,29 +38,46 @@ try {
         return $Text.Replace('\', '\\').Replace('"', '\"').Replace("`r", '\r').Replace("`n", '\n').Replace("`t", '\t')
     }
 
-    # A heredoc body is data, so only its length is kept, unless a shell runs it.
+    # The body of a heredoc that cat or tee only writes out is data, so its length
+    # is kept instead; anything else is kept as it is.
     function Compress-Heredoc([string]$Text) {
+        $file = '[^ ;&|<>$`()''"#\\]+'
+        $opener = "(^|&& *|; *)(cat|tee)( +-a)?( *>>? *$file| +$file)? *<<(-?)[ ]*('[A-Za-z0-9_.-]+'|`"[A-Za-z0-9_.-]+`"|\\?[A-Za-z0-9_.-]+)( *>>? *$file)? *`$"
         $lines = $Text.Split("`n")
         $out = New-Object System.Collections.Generic.List[string]
+        $single = 0
+        $double = 0
         for ($i = 0; $i -lt $lines.Count; $i++) {
+            $line = $lines[$i] -creplace '\r$', ''
             $out.Add($lines[$i])
-            $rest = $lines[$i].Replace('<<<', ' ')
-            $shell = $rest -cmatch '(^|[ |;&(/])(sh|bash|zsh|dash|ksh|ssh|pwsh|powershell)([ <]|$)'
-            $last = $i
-            foreach ($match in [regex]::Matches($rest, '<<(-?)[ ]*["''\\]?([A-Za-z_][A-Za-z0-9_]*)')) {
-                $word = $match.Groups[2].Value
-                for ($end = $last + 1; $end -lt $lines.Count; $end++) {
-                    $candidate = $lines[$end] -creplace '\r$', ''
-                    if ($match.Groups[1].Value) { $candidate = $candidate.TrimStart("`t") }
-                    if ($candidate -ceq $word) { break }
+            $end = 0
+            $match = [regex]::Match($line, $opener)
+            if ($match.Success) {
+                $before = $line.Substring(0, $match.Index)
+                # Inside a string or a comment it opens nothing.
+                if (($single + ($before.Split("'").Count - 1)) % 2 -eq 0 -and ($double + ($before.Split('"').Count - 1)) % 2 -eq 0 -and -not $before.Contains('#')) {
+                    $word = $match.Groups[6].Value
+                    $quoted = $word -match '[''"\\]'
+                    $word = $word -replace '[''"\\]', ''
+                    for ($end = $i + 1; $end -lt $lines.Count; $end++) {
+                        $candidate = $lines[$end] -creplace '\r$', ''
+                        if ($match.Groups[5].Value) { $candidate = $candidate.TrimStart("`t") }
+                        if ($candidate -ceq $word) { break }
+                    }
+                    if ($end -ge $lines.Count) { $end = 0 }
+                    # An unquoted delimiter lets the shell run $(...) in the body.
+                    if (-not $quoted) {
+                        for ($k = $i + 1; $k -lt $end; $k++) { if ($lines[$k].Contains('$(') -or $lines[$k].Contains('`')) { $end = 0; break } }
+                    }
                 }
-                if ($end -ge $lines.Count) { continue }
-                if ($shell) { for ($k = $last + 1; $k -lt $end; $k++) { $out.Add($lines[$k]) } }
-                elseif ($end -gt $last + 1) { $out.Add("[$($end - $last - 1) lines not shown]") }
-                $out.Add($lines[$end])
-                $last = $end
             }
-            $i = $last
+            $single += $lines[$i].Split("'").Count - 1
+            $double += $lines[$i].Split('"').Count - 1
+            if ($end) {
+                if ($end -gt $i + 1) { $out.Add("[$($end - $i - 1) lines not shown]") }
+                $out.Add($lines[$end])
+                $i = $end
+            }
         }
         return ($out -join "`n")
     }

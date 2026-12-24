@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory() as tmp:
     log.parent.mkdir(parents=True)
 
     def read(path):
-        return path.read_text(encoding="utf-8") if path.exists() else ""
+        return path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
 
     def context(r):
         """The text the hook puts in front of the model, if any."""
@@ -89,7 +89,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for name, text, seen, hidden in [
             ("after a heredoc", f"cat >> a.test.js <<'EOF'\n{body}\nEOF\nnpm test", "npm test", "case 30"),
             ("after two heredocs", f"cat > a <<A\n{body}\nA\ncat > b <<-\"B\"\n{body}\n\tB\nnpm test", "npm test", "case 30"),
-            ("between heredocs", f"python3 - <<'E'\n{body}\nE\npytest -q\ncat > b <<\\E\n{body}\nE", "\\npytest -q\\n", "case 30"),
+            ("between heredocs", f"cat > a <<'E'\n{body}\nE\npytest -q\ncat > b <<\\E\n{body}\nE", "\\npytest -q\\n", "case 30"),
             ("at the end of a very long line", "echo " + "x" * 9000 + " && npm test", "&& npm test", "x" * 3000),
             ("at the start of a very long line", "npm test && echo " + "x" * 9000, "\tnpm test && ", "x" * 3000)]:
         r, l = tool(text)
@@ -101,6 +101,24 @@ with tempfile.TemporaryDirectory() as tmp:
     for c in ["echo $((1<<n))\nnpm test", "grep -c '<<EOF' x\nnpm test", "cat <<< word\nnpm test\nword", "printf 'a\\nEOF'; cat <<EOF\nnpm test"]:
         r, l = tool(c)
         check(f"not taken for a heredoc: {c[:30]!r}", "npm test" in l and "not shown" not in l, l)
+    ran = "git push --force"
+    for label, text in [
+            ("<< in quotes", f"grep -c '<<EOF' d.sh\n{ran}\ncat > n <<EOF\nx\nEOF"),
+            ("<< in a comment", f"# write <<EOF\n{ran}\ncat > n <<EOF\nx\nEOF"),
+            ("<< in a string over lines", f"echo 'a\ncat <<EOF\n'\n{ran}\necho 'b\nEOF\n'"),
+            ("a command inside the body", f"cat > n <<EOF\n$({ran})\nEOF"),
+            ("backticks inside the body", f"cat > n <<EOF\n`{ran}`\nEOF"),
+            ("a dashed delimiter", f"cat <<END-1\nx\nEND-1\n{ran}\necho\nEND"),
+            ("piped to a shell", f"(cat <<'EOF' | sh)\n{ran}\nEOF"),
+            ("piped on the next line", f"cat <<'EOF' |\n{ran}\nEOF\nsh"),
+            ("sourced", f"source /dev/stdin <<EOF\n{ran}\nEOF"),
+            ("sudo shell", f"sudo -s <<EOF\n{ran}\nEOF"),
+            ("tab before bash", f"\tbash <<EOF\n{ran}\nEOF"),
+            ("continued line", f"bash -s \\\n<<EOF\n{ran}\nEOF")]:
+        r, l = tool(text)
+        check(f"a command that ran stays in the log: {label}", ran in l, l)
+    r, l = tool("echo " + "é" * 5000 + " && npm test")
+    check("a shortened line is still valid text", "\ufffd" not in l and "npm test" in l, l[:80])
     r, l = tool("cat > .env <<EOF\nAPI_TOKEN=hunter2hunter2\nEOF\nexport API_TOKEN=hunter2hunter2 && npm test")
     check("secrets stay hidden around heredocs", "hunter2" not in l and "npm test" in l, l)
     r, l = tool("npm test", agent=None)

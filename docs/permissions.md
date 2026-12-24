@@ -31,23 +31,37 @@ add the lines to its `allow` and `ask` lists and keep what is there.
       "Bash(git switch -c *)"
     ],
     "ask": [
-      "Bash(git add -f*)",
-      "Bash(git add -Af*)",
-      "Bash(git add -uf*)",
+      "Bash(git add -*f*)",
       "Bash(git add * -*f*)",
       "Bash(git add --f*)",
       "Bash(git add * --f*)",
+      "Bash(git add *--pathspec-from*)",
       "Bash(git commit *--am*)",
       "Bash(git commit *--no-v*)",
       "Bash(git commit -n*)",
       "Bash(git commit * -n*)",
       "Bash(git commit -qn*)",
       "Bash(git commit -an*)",
+      "Bash(git commit -sn*)",
+      "Bash(git commit -vn*)",
       "Bash(git commit * -qn*)",
       "Bash(git commit * -an*)",
+      "Bash(git commit * -sn*)",
+      "Bash(git commit * -vn*)",
+      "Bash(git commit *--fil*)",
+      "Bash(git commit *--templ*)",
+      "Bash(git commit *--pathspec-from*)",
+      "Bash(git commit -t*)",
+      "Bash(git commit * -t *)",
+      "Bash(git commit *-F /*)",
+      "Bash(git commit *-F ~*)",
+      "Bash(git commit *-F ..*)",
+      "Bash(git commit *-F/*)",
+      "Bash(git switch -c * *)",
       "Bash(git switch * -*f*)",
       "Bash(git switch * --f*)",
-      "Bash(git switch * --d*)"
+      "Bash(git switch * --d*)",
+      "Bash(xargs *)"
     ]
   }
 }
@@ -56,11 +70,13 @@ add the lines to its `allow` and `ask` lists and keep what is there.
 | Rule | Lets the team |
 |---|---|
 | `Read(...engineering-agents/**)` | Read this plugin's own rule files, and nothing else outside your project |
-| `git add`, `git commit` | Commit on your machine. Nothing leaves it |
-| `git switch -c` | Create a working branch |
+| `git add`, `git commit` | Commit on your machine. Nothing is sent anywhere |
+| `git switch -c` | Create a working branch from where you are |
 
-The `ask` lines keep a question for forcing ignored files in, rewriting a commit,
-skipping commit hooks and switching in a way that drops changes.
+The `ask` lines keep a question for: forcing ignored files in, rewriting a
+commit, skipping commit hooks, taking a commit message from a file elsewhere,
+switching to another branch's files or dropping changes, and any `xargs`, which
+would hide arguments from the other lines.
 
 If you set `CLAUDE_CONFIG_DIR`, use that folder instead of `~/.claude`.
 
@@ -92,8 +108,10 @@ also allow edits.
 
 - They match the text of a command, not what it does. Git hooks and test scripts
   run whatever they contain.
-- The `ask` lines catch the usual spellings. An unusual one, such as short flags
-  bundled in another order, can slip past.
+- The `ask` lines catch the usual spellings. An unusual one can slip past, such
+  as short commit flags bundled in another order (`-qsn`) or a path to a file
+  outside the project written another way. A commit can then hold such a file;
+  it stays on your machine until a push, which asks.
 - They do not cover edits. In a session, the first edit question offers "allow
   all edits during this session". Choosing it, or pressing Shift+Tab for "accept
   edits", also lets `rm`, `mv` and `sed` run inside the project without asking.
