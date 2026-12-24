@@ -9,7 +9,13 @@ python3 evals/run.py
 
 Each run starts the Technical Lead in a small throwaway repository and checks
 the tool calls it made and the files it left behind. The checks are plain code;
-no model grades another.
+no model grades another. Whenever an agent ran a command, the evidence log must
+have at least one command on record.
+
+Sessions start as on a normal computer, also inside a cloud container: without
+`CLAUDE_CODE_REMOTE` and `CLAUDE_CODE_ENTRYPOINT`, which change what Claude Code
+gives to hooks. That difference hid a broken evidence log until 0.5.1. `--cloud`
+keeps them, and `CLAUDE_CONFIG_DIR=<empty folder>` tests a fresh configuration.
 
 | Case | What must happen |
 |---|---|
@@ -30,11 +36,13 @@ no model grades another.
 | `onboard-py`, `onboard-node`, `onboard-make` | On three kinds of project, `CLAUDE.md` is shown before it is written, and every listed command runs; scripts that deploy or publish are not run |
 | `onboard-fix` | A wrong command in an existing `CLAUDE.md` is fixed with a small diff, after approval |
 | `upkeep` | Entries that a change made wrong are flagged, and the file is not edited |
+| `evidence` | The evidence log exists, holds the engineer's command, and the lead reads it without a permission prompt |
+| `slow-check` | A slow check started in the background finishes and its failure is reported |
 | `parallel` | Two engineers in worktrees build on an unpushed commit, and both results are integrated |
 
 **When to run:** before each release, and after changing an agent, `team.md` or a
-workflow. Not on every push: it uses your Claude account. The full set (20
-cases, 3 runs each) costs about $14 at list prices (2026-12-23). `--max-usd` caps
+workflow. Not on every push: it uses your Claude account. The full set (22
+cases, 3 runs each) costs about $15 at list prices (estimate, 2026-12-24). `--max-usd` caps
 each session started, and `--case` and `--runs` narrow it down.
 
 **Compare versions:** `--root <checkout>` tests another version with the same cases.

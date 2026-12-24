@@ -4,8 +4,10 @@
 try {
     $reader = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), (New-Object System.Text.UTF8Encoding($false)))
     $raw = $reader.ReadToEnd()
-    if (-not $raw.Contains('"agent_type":"engineering-team:')) { exit 0 }
+    if (-not ($raw.Contains('"agent_type":"engineering-team:') -or $raw.Contains('"subagent_type":"engineering-team:'))) { exit 0 }
     $data = $raw | ConvertFrom-Json
+    # Claude Code reads UTF-8; a path in the answer can hold any letter.
+    [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 
     function Get-Field($Object, [string]$Name) {
         if ($null -ne $Object -and $Object.PSObject.Properties[$Name]) { return $Object.$Name }
@@ -36,16 +38,58 @@ try {
         return $Text.Replace('\', '\\').Replace('"', '\"').Replace("`r", '\r').Replace("`n", '\n').Replace("`t", '\t')
     }
 
+    # The log sits in the session's own folder, next to its transcript: Claude
+    # Code gives that path to every hook, and reading there needs no prompt.
+    $logName = 'engineering-team-evidence.log'
+    $transcript = ([string](Get-Field $data 'transcript_path')).Replace('\', '/')
+    $log = if ($transcript -cmatch '.\.jsonl$') { $transcript.Substring(0, $transcript.Length - 6) + "/$logName" } else { '' }
+
+    # Fails when the log cannot be written. It is in the user's profile, so
+    # Windows lets only that user read it.
+    function Open-Log {
+        if (-not $log) { return $false }
+        if (Test-Path -LiteralPath $log -PathType Leaf) { return $true }
+        try {
+            [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($log))
+            [System.IO.File]::AppendAllText($log, "# time, agent, agent id, status, command`n")
+            return $true
+        }
+        catch { return (Test-Path -LiteralPath $log -PathType Leaf) }
+    }
+
     function Add-Record([string]$Status, [string]$Text) {
-        $dir = Get-Field $data 'scratchpad_dir'
-        if (-not $dir -or -not (Test-Path -LiteralPath $dir -PathType Container)) { return }
+        if (-not (Open-Log)) { return }
         $id = Get-Field $data 'agent_id'
         if (-not $id) { $id = 'main' }
         $line = @([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'), ($agent -replace '^engineering-team:', ''), $id, $Status, $Text) -join "`t"
         # Another agent may be writing at the same moment.
         for ($try = 0; $try -lt 20; $try++) {
-            try { [System.IO.File]::AppendAllText((Join-Path $dir 'engineering-team-evidence.log'), "$line`n"); return }
+            try { [System.IO.File]::AppendAllText($log, "$line`n"); return }
             catch { Start-Sleep -Milliseconds (20 + (Get-Random -Maximum 60)) }
+        }
+    }
+
+    function Send-Path([string]$EventName) {
+        if (-not $log) { return }
+        $text = if (Open-Log) {
+            "Evidence log of this session: $log`nIt lists the shell commands team agents ran. Read it before you accept a claim that a check ran (team.md, Evidence log)."
+        }
+        else {
+            "There is no evidence log in this session: the plugin cannot write $log. Say so in your report, and verify claims yourself."
+        }
+        [Console]::Out.WriteLine((@{ hookSpecificOutput = @{ hookEventName = $EventName; additionalContext = $text } } | ConvertTo-Json -Compress))
+    }
+
+    # Logs of sessions that ended more than 30 days ago.
+    function Remove-OldLogs {
+        if (-not $log) { return }
+        $projects = Split-Path (Split-Path (Split-Path $log))
+        $limit = [DateTime]::UtcNow.AddDays(-30)
+        $old = Get-ChildItem -Path (Join-Path $projects "*/*/$logName") -ErrorAction SilentlyContinue |
+            Where-Object { $_.LastWriteTimeUtc -lt $limit }
+        foreach ($file in $old) {
+            Remove-Item -LiteralPath $file.FullName -Force -ErrorAction SilentlyContinue
+            try { [System.IO.Directory]::Delete($file.DirectoryName) } catch { }
         }
     }
 
@@ -60,7 +104,19 @@ try {
 
     $agent = [string](Get-Field $data 'agent_type')
     switch ([string](Get-Field $data 'hook_event_name')) {
+        'SessionStart' {
+            if ($agent -ceq 'engineering-team:technical-lead') { Remove-OldLogs; Send-Path 'SessionStart' }
+        }
+        'SubagentStart' {
+            if ($agent -ceq 'engineering-team:technical-lead') { Send-Path 'SubagentStart' }
+        }
         { $_ -in 'PostToolUse', 'PostToolUseFailure' } {
+            if ((Get-Field $data 'tool_name') -in 'Agent', 'Task') {
+                $delegated = [string](Get-Field (Get-Field $data 'tool_input') 'subagent_type')
+                if ($_ -eq 'PostToolUse' -and $delegated.StartsWith('engineering-team:')) { Send-Path 'PostToolUse' }
+                exit 0
+            }
+            if (-not $agent.StartsWith('engineering-team:')) { exit 0 }
             $status = if ($_ -eq 'PostToolUseFailure') { 'FAILED' } else { 'ok' }
             $toolInput = Get-Field $data 'tool_input'
             # Also covers a command that was moved to the background when it timed out.
@@ -73,10 +129,10 @@ try {
             $message = [string](Get-Field $data 'last_assistant_message')
             if (-not $message) { exit 0 }
             $missing = Get-Missing $message
-            $transcript = Get-Field $data 'agent_transcript_path'
-            if ($missing -and $transcript -and (Test-Path -LiteralPath $transcript -PathType Leaf)) {
+            $own = Get-Field $data 'agent_transcript_path'
+            if ($missing -and $own -and (Test-Path -LiteralPath $own -PathType Leaf)) {
                 # A short last message is fine when this agent already gave a full report.
-                $said = (Get-Content -LiteralPath $transcript -Encoding UTF8 | Where-Object { $_.Contains('"type":"assistant"') }) -join "`n"
+                $said = (Get-Content -LiteralPath $own -Encoding UTF8 | Where-Object { $_.Contains('"type":"assistant"') }) -join "`n"
                 if (-not (Get-Missing $said)) { $missing = '' }
             }
             if (-not $missing) { exit 0 }

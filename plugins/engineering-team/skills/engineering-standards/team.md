@@ -58,6 +58,8 @@ When unsure between two tiers, pick the higher one for risk-related work
 ### Parallel engineers in worktrees
 
 1. Commit the team's work so far: a worktree never contains uncommitted changes.
+   Do this even if it is unfinished, say so in the message, and finish it in a
+   later commit (the exception to the commit rule in SKILL.md).
    Leave uncommitted changes that the user made alone, and ask if the engineers
    need them.
 2. Start each engineer with `isolation: "worktree"`. Put the base commit (the
@@ -76,7 +78,8 @@ Every brief contains:
 - the files or directories the agent owns, and what it must not touch;
 - the behavior that must not change;
 - the base commit, when the agent works in a worktree;
-- the checks it must run;
+- the exact commands for its checks (test, lint, build), as you found them,
+  typed to run from the repository root; where the project has none, say so;
 - "Report with the handoff-report template."
 
 ## Validating a handoff
@@ -93,8 +96,9 @@ Before accepting a specialist's result, the lead:
 ### Evidence log
 
 The plugin records each shell command a team agent runs in
-`engineering-team-evidence.log` in your session's scratchpad directory. Each
-line has the time, agent, agent id, status and command, separated by tabs.
+`engineering-team-evidence.log` and tells you its full path: a message starting
+"Evidence log of this session:". Read it with the Read tool. Each line has the
+time, agent, agent id, status and command, separated by tabs.
 
 - `ok` means Claude Code reported success, `FAILED` an error, and `started` that
   it was still running in the background, so its result is unknown. A pipe or
@@ -105,7 +109,9 @@ line has the time, agent, agent id, status and command, separated by tabs.
   being asked again. Treat its work as unverified.
 - A claimed check that is missing, `FAILED` or `started` is not evidence: run it
   yourself. A missing line does not prove a false claim; lines can get lost.
-  If there is no log, validate as if every claim were unproven.
+- **No log:** if you were told no path, or there is no file at it, say in your
+  report that there is no evidence log, and validate as if every claim were
+  unproven. Do not guess a path.
 
 ## Model and effort selection
 

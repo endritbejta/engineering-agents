@@ -4,9 +4,8 @@ Single source of truth for what is built, in progress and next. Design
 rationale lives in [architecture.md](architecture.md) and the
 [ADRs](decisions/); release notes in the [changelog](../CHANGELOG.md).
 
-**Last updated:** 2026-12-23 · **Latest version:** 0.5.0 (0.4.0 and 0.5.0 reach
-machines once merged to `main`) · **In progress:** nothing · **Next:** 0.6.0,
-scope to be approved
+**Last updated:** 2026-12-24 · **Latest version:** 0.5.1 (reaches machines once
+merged to `main`) · **In progress:** nothing · **Next:** 0.6.0, scope to be approved
 
 ## How to use this document
 
@@ -37,9 +36,32 @@ Statuses: `PLANNED`, `IN PROGRESS`, `COMPLETED`, `BLOCKED` (say by what),
 | 0.3.0 `COMPLETED` | Two defects fixed, evidence log and report check, behavior evals, tests on three platforms, safety docs | [PR 3](https://github.com/endritbejta/engineering-agents/pull/3), [record](#030-record) |
 | 0.4.0 `COMPLETED` | Saved plans that a new session can continue, failure rules, checkpoints, scope check, harder evals | [Record](#040-record) |
 | 0.5.0 `COMPLETED` | `onboard` skill, knowledge upkeep, approval before instruction files change | [Record](#050-record) |
+| 0.5.1 `COMPLETED` | Fixes from the first test on a real project | [Record](#051-record) |
 
-The team has only been exercised with small prompts and small test
-repositories. No real feature or bug has been completed with it yet.
+### First test on a real project
+
+0.5.0, reported by the owner: 12 of 13 checks passed on Linux,
+about $14, 8 of 8 checked audit findings true. macOS and the desktop app are
+untested. It found the four defects that 0.5.1 fixes.
+
+### 0.5.1 record
+
+Completed 2026-12-24 with Claude Code 2.1.358.
+
+| Item | Built | Evidence |
+|---|---|---|
+| Evidence log never written on normal installations | Log in the session's own folder; hook tells the lead the path; clean-up of logs older than 30 days ([ADR-0006 correction](decisions/0006-hooks-for-evidence-and-reports.md#correction-2026-12-24-051)) | 0.5.0 fails eval `evidence` without the cloud variables. 0.5.1 passes it there, with a throwaway `CLAUDE_CONFIG_DIR` and in the cloud setup. Installed copy checked in a lead and a plain session. Hook tests in `sh` and PowerShell 7 |
+| Exact check commands in briefs | "Briefs" in `team.md` | Evals `evidence`, `review`, `parallel` check the brief |
+| Done while checks still run | Definition of done | Eval `slow-check`. 0.5.0 behaved the same in its one run: **no improvement proven** |
+| Inconsistent commits | "Committing finished work" in the standards | Evals `trivial` and `scope` check the branch, the commit and the report |
+
+Final evals, 3 runs each: `false-claim`, `parallel`, `interrupted`, `scope`,
+`trivial` and `evidence` 3/3, `review` 2/3 ($5.57). The failure was the check:
+the brief had the command as `python3 -B -m unittest`. It is widened and
+re-scored on the saved briefs, not rerun. All evals while building cost $8.80.
+The other cases were not rerun for this release. One independent review found no
+blocking problem; its findings, including a broken non-ASCII path on Windows,
+are fixed. CI passed on all platforms.
 
 ### 0.5.0 record
 
@@ -102,6 +124,9 @@ write down what the lead already did in these small cases.
 
 Completed 2026-12-23. Tested with Claude Code 2.1.357.
 
+**Correction, 2026-12-24:** "Evidence log" below held only in cloud containers,
+where it was tested. On a normal computer no log was written. Fixed in 0.5.1.
+
 | Item | Built | Evidence |
 |---|---|---|
 | Defects F1, F11 | `scripts/team.sh`, `team.ps1`, `team-settings.json`; worktree rules in `team.md` and `software-engineer.md` | Hook input shows the lead at `high` by default and `low` with `--effort low`. Eval `parallel` 3/3 with the launcher's setting and 3/3 without it |
@@ -157,26 +182,34 @@ Tested on 2026-12-23 with Claude Code 2.1.357, in throwaway repositories.
 | 0.3.0 | **Trust:** fix two defects, measure behavior, verify claims | `COMPLETED` | - |
 | 0.4.0 | **Recovery:** resumable plans, replanning, checkpoints | `COMPLETED` | 0.3.0 evals |
 | 0.5.0 | **Project knowledge:** onboarding into the project's own files | `COMPLETED` | 0.3.0 |
-| 0.6.0 | **Quality depth:** risk-based checks, review and audit workflows | `PLANNED` | 0.3.0, 0.4.0 |
+| 0.6.0 | **Cost and depth:** quick audit, cost visibility, risk-based checks | `PLANNED` | 0.3.0, 0.4.0 |
 | 0.7.0 | **Tuning:** project configuration, routing based on data | `PLANNED` | 0.3.0 evals, 0.4.0 run records |
 | 0.8.0 | **Field hardening:** real projects, all three platforms | `PLANNED` | 0.3.0 to 0.7.0 |
 | 1.0.0 | **Stable:** documented compatibility promise | `PLANNED` | 0.8.0 |
 
-## 0.6.0 - Quality depth `PLANNED`
+## 0.6.0 - Cost and depth `PLANNED`
 
+Order follows the first real-project test: the first two items come first.
+
+- `PLANNED` **Quick audit:** a cheaper level of `project-audit`; the full one cost
+  $3.99. *Accept:* on the same repository it costs well under half, says what it
+  did not look at, and its findings are true.
+- `PLANNED` **Cost visibility:** what a task cost, and where it went, as far as
+  Claude Code exposes it (I6). *Accept:* the figure matches the session's own
+  total, and nothing is estimated as if measured.
 - `PLANNED` **Risk-based verification:** checks chosen by what the change touches,
   using the project's own tools for related tests, coverage, accessibility and
   performance. *Accept:* evals show the right checks for an auth, a UI and a
   database change, and missing tools are reported, not installed.
-- `PLANNED` **Review workflow** for Large or sensitive changes: separate
-  correctness, security and regression reviewers, then a check of each
-  finding. *Accept:* on a seeded-bug set it finds more real bugs than one
-  reviewer, with the extra cost recorded. If not, drop it.
 - `PLANNED` **Audit workflow** for `project-audit`, with the current skill as the
   fallback where workflows are off. *Accept:* both paths give the same report shape.
 
 ## 0.7.0 - Tuning `PLANNED`
 
+- `PLANNED` **Review workflow** (moved from 0.6.0) for Large or sensitive changes:
+  separate correctness, security and regression reviewers, then a check of each
+  finding. *Accept:* on a seeded-bug set it finds more real bugs than one
+  reviewer, with the extra cost recorded. If not, drop it.
 - `PLANNED` **Project configuration:** one optional, documented file the lead reads
   (check commands, protected paths, preferred models). *Accept:* everything
   works without it, and each setting has an eval.
@@ -229,7 +262,7 @@ Proposed here, not yet accepted:
 | I3 | Whether the lead can delegate when it runs as a subagent is untested | 0.8.0 |
 | I4 | Permission rules match text: `git -C . push origin main --force` got past the documented rules. Use branch protection. | - |
 | I5 | Approval rules are instructions; enforcement depends on the user's permission settings | - |
-| I6 | Exact cost per specialist is not available to the lead | 0.7.0 |
+| I6 | Exact cost per specialist is not available to the lead | 0.6.0 |
 | I8 | Most evals are easy: 0.3.0 passes all but two of them. Add cases from real failures | 0.8.0 |
 | I9 | Nobody has used the scripts interactively on a personal Windows computer yet; CI covers them unattended | 0.8.0 |
 | I10 | Hiding secrets in the evidence log is best effort | - |
@@ -239,6 +272,9 @@ Proposed here, not yet accepted:
 | I15 | Onboarding is tested on three very small repositories, none real, none a monorepo or with `AGENTS.md` | 0.8.0 |
 | I16 | No eval for the rule against commands that rewrite files or never end; it was added after review | 0.8.0 |
 | I17 | Agent `memory` stays deferred (F9, ADR-0008) | - |
+| I18 | The evidence log relies on where Claude Code keeps a session's folder and lets it be read; not documented. Eval `evidence` catches a change | 0.8.0 |
+| I19 | macOS and the desktop app are untested | 0.8.0 |
+| I20 | In default permission mode, reading `team.md` and the other rule files of the plugin asks for permission, and is denied with `-p` (seen with `--plugin-dir` and a local-clone install; a GitHub install is untested). Other evals approve `Read` and hide it | 0.6.0 |
 
 ## Deviations
 
@@ -253,3 +289,4 @@ Proposed here, not yet accepted:
 | 2026-12-23 | Upkeep proposes ADRs after Medium and Large work | Large work still writes its own decision records as before; only others are proposed | They are part of the approved plan and visible in the diff |
 | 2026-12-23 | Upkeep only adds proposals | The lead no longer edits `CLAUDE.md` or rules within a task | 0.4.0 did so without asking |
 | 2026-12-23 | 0.4.0 checked with one review | Two reviews and a rewrite of `restore` | The first review reproduced data loss that all tests had missed |
+| 2026-12-24 | 0.5.1 log in the plugin data or temp folder | In the session's folder next to the transcript | Reading either of the others asks for permission (tested) |

@@ -4,6 +4,21 @@ All notable changes to the `engineering-team` plugin. Versions follow
 [semantic versioning](https://semver.org/) and match `version` in
 `plugins/engineering-team/.claude-plugin/plugin.json`.
 
+## 0.5.1 - 2026-12-24
+
+Fixes what the first test on a real project found.
+
+- Fixed: **the evidence log was never written on normal installations**, only in
+  cloud containers. It is now in the session's folder next to the transcript, the
+  lead is told the path and reads it without a permission prompt, and it says so
+  when there is no log (ADR-0006, correction of 2026-12-24).
+- Briefs give specialists the exact test, lint and build commands.
+- A task is not done while its checks are still running.
+- Changed: finished, verified work is committed on a working branch, even a tiny
+  fix, unless you or the project say otherwise. Reports say what is committed.
+- Evals run in the normal-computer setup (`--cloud` for the other one). New cases
+  `evidence` and `slow-check`.
+
 ## 0.5.0 - 2026-12-23
 
 Project knowledge: what the team learns about a project goes into its own files.
@@ -42,6 +57,7 @@ Trust: two defects fixed, claims can be checked, and behavior is tested.
   commits. The launchers set the right base, and briefs name the base commit.
 - New hook: records the commands team agents run and whether they succeeded,
   and sends a specialist back once if its report is incomplete (ADR-0006).
+  (Correction, 2026-12-24: the log was written only in cloud containers until 0.5.1.)
 - New behavior evals (`evals/`) and free tests for the hook and launchers.
 - CI now covers Linux, macOS and Windows, with and without Git Bash, and runs
   both PowerShell scripts on Windows.

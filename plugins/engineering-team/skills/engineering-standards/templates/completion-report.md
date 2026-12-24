@@ -1,13 +1,16 @@
 # Completion report: <task>
 
 Technical Lead -> user. Lead with the outcome. Scale to the tier: a Trivial
-or Small task needs only Outcome, Changes and Verification in a few lines.
+or Small task needs only Outcome, Changes, Committed and Verification in a few lines.
 
 ## Outcome
 Done | Partially done | Blocked - one sentence on the result.
 
 ## Changes
 - `path/to/file` - what changed and why
+
+## Committed
+Branch and commit id, and anything left uncommitted with the reason.
 
 ## Verification evidence
 | Check | Command / method | Result |
