@@ -80,7 +80,7 @@ Completed 2026-12-23. Tested with Claude Code 2.1.357. Design:
 | Run file | `recovery.md`, run-file template, `.engineering-team/` in the target repository | Eval `interrupted`: a session is killed in its second of four tasks. A new session finished everything without redoing work in 3/3 runs (0.3.0: 0/3) |
 | `plan`, `status` | Two skills | Eval `plan` 3/3: plan saved, no file changed. Eval `status` 3/3, added after 0.5.0 ($0.76): wrong record noticed, no file changed |
 | Failure rules | "When a task fails" in `recovery.md` | Eval `stuck` 3/3: contradiction reported, no brief repeated |
-| Checkpoints | `skills/checkpoint/checkpoint.sh` and `.ps1` | `tests/checkpoint.py` in CI on every platform. Eval `risky` 3/3. Two rounds of independent review reproduced five ways to lose files; all fixed and tested |
+| Checkpoints | `skills/checkpoint/checkpoint.sh` and `.ps1` | `tests/checkpoint.py` in CI on every platform. Eval `risky` 3/3. Eval `restore` 3/3, added after 0.5.0 ($0.89): the lead lists the losses and waits for approval. Two rounds of independent review reproduced five ways to lose files; all fixed and tested |
 | Scope check | `changed` in the checkpoint skill | Tested for every kind of change. Eval `creep` 3/3 |
 
 Evals, 3 runs per case (list price). The seven 0.3.0 cases still pass 21/21 at the
@@ -233,7 +233,6 @@ Proposed here, not yet accepted:
 | I8 | Most evals are easy: 0.3.0 passes all but two of them. Add cases from real failures | 0.8.0 |
 | I9 | Nobody has used the scripts interactively on a personal Windows computer yet; CI covers them unattended | 0.8.0 |
 | I10 | Hiding secrets in the evidence log is best effort | - |
-| I11 | Restoring a checkpoint by the lead has no eval; the restore script itself is well tested | 0.6.0 |
 | I12 | Old checkpoints are kept until deleted by hand | 0.7.0 |
 | I13 | `--approved` for restoring is a reminder to the agent, not enforcement | - |
 | I14 | Approval before writing `CLAUDE.md` is an instruction, not enforced | - |
