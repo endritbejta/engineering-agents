@@ -140,9 +140,9 @@ the two differ, the stricter one applies.
 something.** Each one below is a click you can save. Follow this even when
 another habit seems quicker.
 
-- **Look with the Read tool** and with plain read-only commands (`git status`,
-  `git diff`, `git log`, `ls`, `grep`, `find`). No `for` loops and no `$(...)`:
-  they ask.
+- **Look with the Read tool** (always for this plugin's own files, never `cat`)
+  and with plain read-only commands (`git status`, `git diff`, `git log`, `ls`, `grep`, `find`). To see several files, call Read
+  once for each in the same turn. No `for` loops and no `$(...)`: they ask.
 - **You are already in the repository root.** Never `git -C <path>`, and never an
   absolute path in a command: both ask even when the plain form would not.
 - **Change files with Edit or Write**, never `sed`, a heredoc or `>`.

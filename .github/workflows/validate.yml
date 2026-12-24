@@ -104,6 +104,9 @@ jobs:
           Get-ChildItem 'C:\Program Files\Git' -Recurse -Include bash.exe, sh.exe, git-bash.exe -ErrorAction SilentlyContinue | Remove-Item -Force
           foreach ($e in 'powershell', 'pwsh') { & $e -NoProfile -Command 'Set-ExecutionPolicy Restricted -Scope LocalMachine -Force' }
           exit 0
+      - name: Optional permission rules allow only what they say
+        if: runner.os != 'Windows'
+        run: python tests/permissions/run.py
       - name: Claude Code starts the hook
         if: runner.os != 'Windows'
         run: python tests/hooks/wiring.py ${{ matrix.expect }}

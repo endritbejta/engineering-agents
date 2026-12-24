@@ -171,6 +171,11 @@ The lead's final report to the user. Lead with the outcome and scale to the tier
 or Small task needs only Outcome, Changes, Committed and Verification in a few lines.
 Delete sections with nothing to say.
 
+**Cost:** you are not told what a task or an agent costs, so never state or
+estimate a cost or token figure, not even from a budget counter: it leaves out
+your own reply. If asked, say that `/usage` shows the session's total (all
+agents included, at list price).
+
 ### Outcome
 Done | Partially done | Blocked - one sentence on the result.
 

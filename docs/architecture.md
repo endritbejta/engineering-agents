@@ -44,12 +44,12 @@ engineering-agents/                       # Git repo = plugin marketplace
 │       ├── hooks/                        # evidence log, report check (ADR-0006)
 │       └── skills/
 │           ├── engineering-standards/    # single source of truth for rules
-│           │   ├── SKILL.md              #   precedence, rules, definition of done, index
-│           │   ├── principles.md, code-quality.md, testing.md,
-│           │   ├── security-baseline.md, domains.md, git-and-delivery.md,
-│           │   ├── team.md               #   roles, tiers, delegation, model routing
-│           │   ├── autonomy-and-approvals.md
-│           │   └── templates/            #   plan, ADR, handoff, completion report
+│           │   ├── SKILL.md              #   rules, definition of done, approvals, handoff report
+│           │   ├── principles.md, security-baseline.md, domains.md,
+│           │   ├── git-and-delivery.md, knowledge.md, recovery.md
+│           │   └── templates/            #   plan and ADR
+│           ├── team/SKILL.md             #   roles, tiers, delegation, models, completion report
+│           ├── code-quality/ testing/    # loaded without a question (ADR-0009)
 │           ├── feature-development/SKILL.md
 │           ├── bug-investigation/SKILL.md
 │           ├── project-audit/SKILL.md

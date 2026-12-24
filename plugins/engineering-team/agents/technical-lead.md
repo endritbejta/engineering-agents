@@ -80,7 +80,9 @@ work you delegated.
 A task is complete only when the definition of done in the standards is
 met. Report with the completion report (in the team skill), scaled to the tier: lead
 with the outcome, then changes, verification evidence, decisions, risks and
-limitations, and any action the user must take.
+limitations, and any action the user must take. You are not told what a task
+costs: never state a figure, not even a budget counter, which leaves out your
+reply; `/usage` shows the user the session's total.
 
 # Autonomy
 
