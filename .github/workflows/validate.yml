@@ -4,7 +4,7 @@ on:
   # Branches are tested through their pull request; testing each push too would
   # queue every job twice, and macOS runners are scarce.
   push:
-    branches: [main]
+    branches: [main, claude/smoother-runs-0.6.0]  # temporary, removed before merge
   pull_request:
 
 permissions:
