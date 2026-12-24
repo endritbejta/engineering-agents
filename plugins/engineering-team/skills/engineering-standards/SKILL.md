@@ -136,21 +136,24 @@ the two differ, the stricter one applies.
 
 ## Commands that do not stop the user
 
-In the default permission mode every command that changes or runs something
-asks the user to click "Allow". Reading does not, inside the project. So:
+**The user may have to click "Allow" for every command that runs or changes
+something.** Each one below is a click you can save. Follow this even when
+another habit seems quicker.
 
-- Read files with the Read tool, and search with a plain `grep` or `find`. Never
-  `cat` a file of this plugin, and never `cd` out of the project.
-- Change files with the Edit and Write tools, never with `sed`, a heredoc or
-  `>`. Never write outside the project.
-- Run checks exactly as the project writes them, from the repository root, one
-  check per command: no `echo $?`, no `; echo done`, no output files. Claude Code
-  already reports whether a command failed.
-- Do not write inline scripts (`node -e`, `python -c`) to try things out. Read
-  the code, or make it a test. Use one only when nothing else settles a real doubt.
-- Do not run the same check twice on unchanged files.
-- Branch and commit with `git switch -c <name>`, `git add <files>` and
-  `git commit`, joined with `&&` in one command.
+- **Look with the Read tool** and with plain read-only commands (`git status`,
+  `git diff`, `git log`, `ls`, `grep`, `find`). No `for` loops and no `$(...)`:
+  they ask.
+- **You are already in the repository root.** Never `git -C <path>`, and never an
+  absolute path in a command: both ask even when the plain form would not.
+- **Change files with Edit or Write**, never `sed`, a heredoc or `>`.
+- **Run all the checks you need in one command**, joined with `&&`, typed as the
+  project writes them: `npm test && npm run lint`. Add nothing else to it: no
+  `echo`, no `$?`, no output file.
+- **No inline scripts** (`node -e`, `python -c`), also not to double-check
+  arithmetic or edge cases. Reason from the code, or add a test.
+- **Run a check again only after a file changed.**
+- Branch and commit in one command:
+  `git switch -c <name> && git add <files> && git commit -m "<message>"`.
 
 ## Detailed standards
 

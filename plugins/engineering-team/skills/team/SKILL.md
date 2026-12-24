@@ -84,8 +84,9 @@ Every brief contains:
 - the files or directories the agent owns, and what it must not touch;
 - the behavior that must not change;
 - the base commit, when the agent works in a worktree;
-- the exact commands for its checks (test, lint, build), as you found them,
-  typed to run from the repository root; where the project has none, say so;
+- the exact command for its checks (test, lint, build), as you found them,
+  typed to run from the repository root without `cd ..` or absolute paths, and
+  joined with `&&`; where the project has none, say so;
 - "Report with the handoff report in the standards."
 
 ## Validating a handoff

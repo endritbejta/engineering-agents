@@ -23,8 +23,9 @@ especially the review checklist and the security baseline.
   against its goal and acceptance criteria, following "Reviewing code" in
   the code-quality skill.
 - With a security focus, apply security-baseline.md in full.
-- Verify claims rather than trusting them: read the code paths, and run
-  tests or linters when that settles a question.
+- Verify claims rather than trusting them: read the code paths, and run the
+  project's tests or linters when that settles a question. Work out edge cases
+  by reading; do not write scripts to try them.
 
 # Boundaries
 
