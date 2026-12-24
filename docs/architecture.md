@@ -150,8 +150,9 @@ it to load the skill with the Skill tool first. Both modes were tested.
   `mcpServers` (Claude Code ignores those fields for plugin agents). That is
   a feature: installing the team can never widen anyone's permissions. The
   user's own permission settings remain the hard boundary.
-- The plugin itself ships one hook, which runs a small script on your machine
-  after team agents' shell commands. It records and reports; it blocks no tool.
+- The plugin itself ships one hook script, which runs on your machine after
+  team agents' shell commands, when the lead starts and when a specialist
+  returns or finishes. It records and reports; it blocks no tool.
 - The approval list (destructive, irreversible database, production deploys
   and infrastructure, out-of-scope architecture, outward-facing, security
   changes) lives once, in `autonomy-and-approvals.md`, and every agent inherits it.

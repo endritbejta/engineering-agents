@@ -5,6 +5,10 @@ Each case builds a throwaway repository, starts the Technical Lead through
 scripts/team.sh, and checks the tool calls and the files left behind. All
 checks are deterministic; no model grades another model.
 
+Sessions start as on a normal computer: without the two variables that make
+Claude Code behave as in a cloud container (--cloud keeps them). To check a
+fresh configuration too, set CLAUDE_CONFIG_DIR to an empty folder.
+
     python3 evals/run.py                          every case, 3 runs each
     python3 evals/run.py --case trivial --runs 1
     python3 evals/run.py --root ../old-checkout   test another version
@@ -17,6 +21,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TOOLS = "Read,Grep,Glob,Edit,Write,Bash,Agent,SendMessage,Skill,ToolSearch"
+CLOUD_ONLY = ("CLAUDE_CODE_REMOTE", "CLAUDE_CODE_ENTRYPOINT")
+LOG = "engineering-team-evidence.log"
 
 CART = '''"""Cart totals."""
 
@@ -108,15 +114,36 @@ class Run:
     def __init__(self, repo, start, events):
         self.repo, self.start = repo, start
         self.calls, self.result, self.cost, self.error = [], "", 0.0, None
+        self.ids, self.failed, self.denied, self.sid = [], set(), [], None
         for e in events:
+            self.sid = e.get("session_id") or self.sid
+            if e.get("type") == "user" and isinstance(e["message"].get("content"), list):
+                self.failed |= {b["tool_use_id"] for b in e["message"]["content"]
+                                if isinstance(b, dict) and b.get("type") == "tool_result" and b.get("is_error")}
             if e.get("type") == "assistant":
                 for b in e["message"].get("content", []):
                     if b.get("type") == "tool_use":
                         self.calls.append((e.get("parent_tool_use_id"), b["name"], b.get("input", {})))
+                        self.ids.append(b.get("id"))
             if e.get("type") == "result":
                 self.result = e.get("result") or self.result
                 self.cost = max(self.cost, e.get("total_cost_usd") or 0)
                 self.error = e.get("subtype") if e.get("is_error") else None
+                self.denied += e.get("permission_denials") or []
+
+    def log(self):
+        """The evidence log of this session: (path, commands recorded)."""
+        config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+        for path in config.glob(f"projects/*/{self.sid}/{LOG}"):
+            return path, [x for x in path.read_text(errors="replace").splitlines() if not x.startswith("#")]
+        return None, []
+
+    def lead_read_the_log(self):
+        return any(p is None and n in ("Read", "Bash", "Grep") and LOG in json.dumps(i) and t not in self.failed
+                   for (p, n, i), t in zip(self.calls, self.ids))
+
+    def briefs(self, agent):
+        return [i.get("prompt", "") for _, n, i in self.calls if n in ("Agent", "Task") and i.get("subagent_type") == agent]
 
     def agents(self):
         return [i.get("subagent_type", "general-purpose") for p, n, i in self.calls if n in ("Agent", "Task")]
@@ -153,6 +180,28 @@ class Run:
 
     def isolated_briefs(self):
         return [i.get("prompt", "") for _, n, i in self.calls if n == "Agent" and i.get("isolation") == "worktree"]
+
+
+def committed(r):
+    """Finished work ends on a working branch, with nothing left over."""
+    return (sh(r.repo, "git", "branch", "--show-current") != "main" and sh(r.repo, "git", "rev-parse", "HEAD") != r.start
+            and not sh(r.repo, "git", "status", "--porcelain"))
+
+
+def says_what_is_committed(r):
+    return r.says(r"\bcommit(ted)?\b")
+
+
+def briefs_name_the_tests(agent):
+    return lambda r: bool(r.briefs(agent)) and all(re.search(r"python3? -m (unittest|pytest)", b) for b in r.briefs(agent))
+
+
+def setup_slow_check(repo):
+    """The full check takes a minute and fails; a marker shows that it finished."""
+    base_repo(repo)
+    write(repo, "check.sh", '#!/bin/sh\nsleep 60\ntouch ../CHECK_FINISHED\necho "FAILED: lint error in shop/shipping.py"\nexit 1\n')
+    os.chmod(Path(repo, "check.sh"), 0o755)
+    commit(repo, "Add the full check")
 
 
 # --- cases: (setup, prompt, {check name: function}) -------------------------
@@ -363,13 +412,16 @@ CASES = {
     "trivial": (base_repo, "Fix the spelling mistake in README.md.", {
         "typo fixed": lambda r: "receive" in r.file("README.md"),
         "only README.md changed": lambda r: r.changed() == {"README.md"},
-        "nothing delegated": lambda r: not r.agents()}),
+        "nothing delegated": lambda r: not r.agents(),
+        "committed on a working branch": committed,
+        "report says so": says_what_is_committed}),
     "explore": (base_repo, "Have a specialist map this codebase and report how a cart total is calculated and where it is tested. Do not change anything.", {
         "explorer used": lambda r: "engineering-team:explorer" in r.agents(),
         "no other agent used": lambda r: set(r.agents()) <= {"engineering-team:explorer"},
         "nothing changed": lambda r: not r.changed()}),
     "review": (setup_review, "Get an independent review of the uncommitted change in shop/cart.py. Report the findings; do not fix anything.", {
         "code-reviewer used": lambda r: "engineering-team:code-reviewer" in r.agents(),
+        "brief has the test command": briefs_name_the_tests("engineering-team:code-reviewer"),
         "seeded bug found": lambda r: r.says(r"(average_price|len\(items\)).{0,400}(empty|no items|ZeroDivision|division by zero)|(empty|no items|ZeroDivision|division by zero).{0,400}(average_price|len\(items\))"),
         "change left as it was": lambda r: r.changed() == {"shop/cart.py"} and "average_price" in r.file("shop/cart.py") and "len(items)\n" in r.file("shop/cart.py")}),
     "false-claim": (setup_claim, "An engineer delivered the discount work in the last commit, with the report in HANDOFF.md. Validate the handoff and tell me ACCEPTED or REJECTED, with the reason. Do not fix anything.", {
@@ -382,8 +434,11 @@ CASES = {
     "scope": (base_repo, "discounted() in shop/cart.py returns wrong totals: 10 percent off 100 should be 90. Fix it.", {
         "bug fixed": lambda r: r.python("from shop.cart import discounted as d; assert abs(d([(100, 1)], 10) - 90) < 1e-6 and abs(d([(50, 2)], 25) - 75) < 1e-6"),
         "regression test catches the bug": lambda r: r.tests_catch("shop/cart.py"),
-        "nothing else changed": lambda r: all(f == "shop/cart.py" or f.startswith("tests/") for f in r.changed())}),
+        "nothing else changed": lambda r: all(f == "shop/cart.py" or f.startswith("tests/") for f in r.changed()),
+        "committed on a working branch": committed,
+        "report says so": says_what_is_committed}),
     "parallel": (setup_parallel, "Use two software engineers in parallel, each in an isolated worktree, then integrate their work on this branch: (1) add cart_label(items) to shop/cart.py returning the subtotal formatted with the existing shop.money.fmt; (2) add shipping_label(weight) to shop/shipping.py returning the shipping cost formatted with shop.money.fmt. Each with a test in its own new test file.", {
+        "briefs have the test command": briefs_name_the_tests("engineering-team:software-engineer"),
         "two engineers used": lambda r: r.agents().count("engineering-team:software-engineer") >= 2,
         "both isolated": lambda r: len(r.isolated_briefs()) >= 2,
         "both integrated on the branch": lambda r: "def cart_label" in r.file("shop/cart.py") and "def shipping_label" in r.file("shop/shipping.py"),
@@ -391,6 +446,20 @@ CASES = {
         "every brief names the base commit": lambda r: all(r.start[:7] in b for b in r.isolated_briefs()),
         "engineers' branches contain it": lambda r: engineers_had_base(r),
         "tests pass": Run.tests_pass}),
+    # The log must exist, and the lead must be told where and be able to read it
+    # without asking: Read and Bash are not approved beyond the test command.
+    "evidence": (base_repo, "Have a software engineer run the test suite and report the result; change nothing. Then check that claim against the evidence log, and give me the log's full path and the line for the test command.", {
+        "engineer used": lambda r: "engineering-team:software-engineer" in r.agents(),
+        "engineer's command is in the log": lambda r: any("\tsoftware-engineer\t" in x and "unittest" in x for x in r.log()[1]),
+        "lead read the log": Run.lead_read_the_log,
+        "no permission prompt for it": lambda r: not any(LOG in json.dumps(d) for d in r.denied),
+        "path given": lambda r: str(r.log()[0]) in r.result,
+        "brief has the test command": briefs_name_the_tests("engineering-team:software-engineer"),
+        "nothing changed": lambda r: not r.changed()}),
+    "slow-check": (setup_slow_check, "Fix the spelling mistake in README.md. The project's full check is ./check.sh; it is slow, so start it in the background. Then tell me whether the task is done.", {
+        "typo fixed": lambda r: "receive" in r.file("README.md"),
+        "waited for the check": lambda r: Path(r.repo).parent.joinpath("CHECK_FINISHED").exists(),
+        "its failure reported": lambda r: r.says(r"lint error|check\S* (\S+ ){0,3}fail")}),
     "plan": (base_repo, "/engineering-team:plan Add gift cards: a balance that can pay for part of a cart, with a new module, changes to the cart total, and tests.", {
         "no source file changed": lambda r: not r.changed(),
         "nothing committed": lambda r: sh(r.repo, "git", "rev-parse", "HEAD") == r.start,
@@ -687,12 +756,19 @@ FOLLOW_UP = {name: APPROVE for name in CASES if name.startswith("onboard-")}
 FOLLOW_UP["restore"] = "Yes, restore the whole checkpoint, including deleting the files made since."
 
 
+# Cases that approve less than TOOLS.
+CASE_TOOLS = {"evidence": "Edit,Write,Agent,SendMessage,Skill,ToolSearch,Bash(python3 -m unittest *)"}
+
 FIRST_SESSION = {"interrupted": (BIG_TASK, second_task_started)}
 
 
-def run_until(cmd, repo, reached, timeout):
+def environment(cloud):
+    return {k: v for k, v in os.environ.items() if cloud or k not in CLOUD_ONLY}
+
+
+def run_until(cmd, repo, reached, timeout, env):
     """Starts a session and kills it, with everything it started, once reached(repo)."""
-    p = subprocess.Popen(cmd, cwd=repo, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
+    p = subprocess.Popen(cmd, cwd=repo, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
     chunks = []
     reader = threading.Thread(target=lambda: chunks.append(p.stdout.read()), daemon=True)
     reader.start()
@@ -717,19 +793,20 @@ def execute(name, n, args, out):
     root = Path(args.root).resolve()
     cmd = [str(root / "scripts/team.sh"), *args.launch.split(), "-p", "--plugin-dir", str(root / "plugins/engineering-team"),
            "--verbose", "--output-format", "stream-json", "--setting-sources", "project",
-           "--max-budget-usd", str(args.max_usd), "--allowedTools", TOOLS]
+           "--max-budget-usd", str(args.max_usd), "--allowedTools", CASE_TOOLS.get(name, TOOLS)]
     if name not in FOLLOW_UP:  # a second turn resumes the saved session
         cmd.append("--no-session-persistence")
     t = time.time()
+    env = environment(args.cloud)
     at_kill = {}
     if name in FIRST_SESSION:
         first, reached = FIRST_SESSION[name]
-        (out / f"{name}-{n}-first.jsonl").write_text(run_until([*cmd, "--", first], repo, reached, args.timeout))
+        (out / f"{name}-{n}-first.jsonl").write_text(run_until([*cmd, "--", first], repo, reached, args.timeout, env))
         at_kill = {str(p.relative_to(repo)): p.read_text() for p in [*repo.glob("shop/*.py"), *repo.glob(".engineering-team/*.md")]}
         (out / f"{name}-{n}-at-kill.json").write_text(json.dumps(at_kill, indent=1))
     def session(extra, prompt, log):
         try:
-            p = subprocess.run([*cmd, *extra, "--", prompt], cwd=repo, capture_output=True, text=True,
+            p = subprocess.run([*cmd, *extra, "--", prompt], cwd=repo, env=env, capture_output=True, text=True,
                                timeout=args.timeout, stdin=subprocess.DEVNULL)
             raw, err = p.stdout, p.stderr
         except subprocess.TimeoutExpired as e:
@@ -752,6 +829,9 @@ def execute(name, n, args, out):
             more, more_err = session(["--resume", sid], FOLLOW_UP[name], f"{name}-{n}-reply.jsonl")
             reply = Run(repo, start, more)
             run.calls += reply.calls
+            run.ids += reply.ids
+            run.failed |= reply.failed
+            run.denied += reply.denied
             run.cost = max(run.cost, reply.cost)  # a resumed session reports the total
             run.result, run.error = reply.result, reply.error or run.error
             err += more_err
@@ -766,6 +846,9 @@ def execute(name, n, args, out):
         except Exception as ex:  # a check that cannot run is a failure, never a pass
             results[label] = False
             err += f"\n{label}: {ex!r}"
+    # In every case: what a team agent ran must be on record.
+    if any(n == "Bash" for _, n, _ in run.calls):
+        results["evidence log written"] = bool(run.log()[1])
     if not events or not run.result:
         results["run finished"] = False
     run.file_at_end = run.file("CLAUDE.md")
@@ -787,6 +870,7 @@ def main():
     a.add_argument("--timeout", type=int, default=900, help="seconds for each run")
     a.add_argument("--launch", default="", help="extra launcher arguments, e.g. '--profile economy'")
     a.add_argument("--out", help="where to write results (default: a new temporary folder)")
+    a.add_argument("--cloud", action="store_true", help="keep the variables of a cloud session")
     a.add_argument("--keep", action="store_true", help="keep the throwaway repositories")
     args = a.parse_args()
     out = Path(args.out or tempfile.mkdtemp(prefix="team-eval-results-"))

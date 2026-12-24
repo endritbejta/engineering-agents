@@ -191,6 +191,13 @@ text. The file is not written until you say yes. If you already have a `CLAUDE.m
 you get a small diff instead. After larger tasks the lead checks the file and
 tells you which entries the change made wrong, with a suggested fix.
 
+## Commits
+
+Finished, verified work is committed on a working branch, even a one-line fix.
+Your request and your project's conventions come first, partial or failing work
+stays uncommitted, your own uncommitted changes are left alone, and nothing is
+pushed without your approval. Every report says what is committed and what is not.
+
 ## Permissions and safety
 
 The Technical Lead works autonomously on ordinary engineering and stops for
@@ -250,10 +257,13 @@ On Windows without Git Bash, Claude uses the PowerShell tool instead of Bash, an
 ### What the plugin records
 
 In team sessions, a hook writes each shell command an agent runs, and whether
-it succeeded, to a log in the session's temporary scratchpad folder. The lead
-uses it to check claims such as "tests passed". It never stores command output,
-and it hides values that look like secrets, on a best-effort basis. Other
-sessions are ignored. Details: [ADR-0006](docs/decisions/0006-hooks-for-evidence-and-reports.md).
+it succeeded, to `engineering-team-evidence.log` in that session's folder under
+`~/.claude/projects/` (or your `CLAUDE_CONFIG_DIR`). The lead is told the path
+and uses the log to check claims such as "tests passed"; only your user can read
+it, and it is deleted after 30 days. It never stores command output, and it hides
+values that look like secrets, on a best-effort basis. Other sessions are
+ignored. Before 0.5.1 this log was written only in cloud containers. Details:
+[ADR-0006](docs/decisions/0006-hooks-for-evidence-and-reports.md).
 
 ## Repository layout
 

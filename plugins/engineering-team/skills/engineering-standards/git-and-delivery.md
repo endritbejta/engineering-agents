@@ -11,6 +11,7 @@ template when it has them. Otherwise:
 
 ## Commits
 
+- When to commit: "Committing finished work" in SKILL.md.
 - One logical change per commit. Message: a short imperative summary line,
   then a body explaining why when it is not obvious.
 - Commit only files that belong to the change. Check `git status` and

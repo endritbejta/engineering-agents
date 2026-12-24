@@ -55,7 +55,9 @@ A task is done only when all of these hold. Code written is not work completed.
 
 - The acceptance criteria are met, each with evidence.
 - The relevant tests, linters, type checks and build have been run, and the
-  results are reported.
+  results are reported. A check that is still running, in the background or in
+  another agent, has no result: wait for it and read its outcome, or report the
+  task as not done. This holds for a task in a run file as much as for a report.
 - The change has been reviewed: independently for Medium and Large tasks,
   by self-review of the diff for Trivial and Small ones.
 - No known critical regression remains; the diff contains nothing outside scope.
@@ -65,6 +67,17 @@ A task is done only when all of these hold. Code written is not work completed.
 - Remaining limitations, risks and unverified points are stated explicitly.
 
 Anything less is reported as partial or blocked, with the reason.
+
+## Committing finished work
+
+The user's request and the project's own conventions come first. Otherwise:
+**finished, verified work is committed on a working branch, whatever its size.**
+On the default branch, create the branch first. Partial work, and work that
+breaks a check, stays uncommitted; a check that already failed before your
+change does not count, so commit and report the failure. Never commit the user's own uncommitted changes; where yours
+are in the same file, leave that file uncommitted. The lead commits (team.md),
+and every report that changed files says what is committed (branch and commit)
+and what is not, with the reason.
 
 ## Detailed standards
 

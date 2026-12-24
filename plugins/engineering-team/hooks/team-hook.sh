@@ -3,12 +3,14 @@
 #
 # - After each shell command of a team agent: add one line to the evidence log.
 #   Never the output; likely secrets in the command are redacted.
+# - Tell the lead where that log is: when its session or subagent starts, and in
+#   any session when a team specialist returns.
 # - When a specialist finishes: send it back once if its report lacks a section.
 #
 # Fails open: anything unexpected exits 0 and changes nothing.
 
 input=$(cat)
-case "$input" in *'"agent_type":"engineering-team:'*) ;; *) exit 0 ;; esac
+case "$input" in *'"agent_type":"engineering-team:'* | *'"subagent_type":"engineering-team:'*) ;; *) exit 0 ;; esac
 
 # Value of a JSON string field, still escaped. Text nested in another string has
 # its quotes escaped, so it cannot match.
@@ -38,19 +40,68 @@ redact() {
     -e "s/(sshpass +-p *)[^ ]+/\\1[redacted]/g"
 }
 
+# The log sits in the session's own folder, next to its transcript: Claude Code
+# gives that path to every hook, and reading there needs no permission prompt.
+log_name=engineering-team-evidence.log
+transcript=$(field transcript_path | sed 's/\\\\/\//g; s/\\"/"/g')
+case "$transcript" in ?*.jsonl) log="${transcript%.jsonl}/$log_name" ;; *) log="" ;; esac
+
+# Makes the log readable by this user only. Fails when it cannot be written.
+open_log() {
+  [ -n "$log" ] || return 1
+  [ -f "$log" ] && return 0
+  (umask 077 && mkdir -p "${log%/*}" && printf '# time, agent, agent id, status, command\n' >> "$log") 2>/dev/null
+}
+
 record() { # status, text
-  dir=$(field scratchpad_dir | sed 's/\\\\/\//g')
-  [ -n "$dir" ] && [ -d "$dir" ] || return 0
+  open_log || return 0
   id=$(field agent_id)
   printf '%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${agent#engineering-team:}" "${id:-main}" "$1" "$2" \
-    >> "$dir/engineering-team-evidence.log"
+    >> "$log"
+}
+
+announce() { # event name
+  [ -n "$log" ] || return 0
+  if open_log; then
+    text="Evidence log of this session: $log
+It lists the shell commands team agents ran. Read it before you accept a claim that a check ran (team.md, Evidence log)."
+  else
+    text="There is no evidence log in this session: the plugin cannot write $log. Say so in your report, and verify claims yourself."
+  fi
+  text=$(printf '%s' "$text" | sed 's/\\/\\\\/g; s/"/\\"/g' | awk 'NR>1{printf "\\n"}{printf "%s",$0}')
+  printf '{"hookSpecificOutput":{"hookEventName":"%s","additionalContext":"%s"}}\n' "$1" "$text"
+}
+
+# Logs of sessions that ended more than 30 days ago.
+clean_up() {
+  [ -n "$log" ] || return 0
+  projects=${log%/*/*/*}
+  find "$projects" -mindepth 3 -maxdepth 3 -name "$log_name" -mtime +30 2>/dev/null |
+    while IFS= read -r old; do
+      rm -f "$old"
+      rmdir "${old%/*}" 2>/dev/null
+    done
 }
 
 event=$(field hook_event_name)
 agent=$(field agent_type)
 
 case "$event" in
+  SessionStart)
+    [ "$agent" = engineering-team:technical-lead ] || exit 0
+    clean_up
+    announce SessionStart
+    ;;
+  SubagentStart)
+    [ "$agent" = engineering-team:technical-lead ] && announce SubagentStart
+    ;;
   PostToolUse|PostToolUseFailure)
+    case "$(field tool_name)" in
+      Agent|Task)
+        case "$input" in *'"subagent_type":"engineering-team:'*) [ "$event" = PostToolUse ] && announce PostToolUse ;; esac
+        exit 0 ;;
+    esac
+    case "$agent" in engineering-team:*) ;; *) exit 0 ;; esac
     status=ok
     [ "$event" = PostToolUseFailure ] && status=FAILED
     # Also covers a command that was moved to the background when it timed out.

@@ -42,10 +42,16 @@ user ──► technical-lead
 
 Specialists report back with a short **handoff report** (status, files,
 decisions, checks run, remaining issues, risks). A hook sends a specialist back
-once if the status, checks or remaining issues are missing, and records which
-commands really ran and whether they succeeded. The lead compares the report
-with that log, checks the diff and re-runs key checks before accepting
-anything, and finishes with a **completion report** scaled to the tier.
+once if the status, checks or remaining issues are missing, records which
+commands really ran and whether they succeeded, and tells the lead where that
+log is. The lead compares the report with it, checks the diff and re-runs key
+checks before accepting anything, and finishes with a **completion report**
+scaled to the tier. Without a log, it says so.
+
+A brief gives the specialist the exact test, lint and build commands. Nothing
+is done while its checks still run. Finished, verified work is committed on a
+working branch, unless you or the project say otherwise, and the report says
+what is committed and what is not.
 Why and how: [ADR-0006](decisions/0006-hooks-for-evidence-and-reports.md).
 
 ## Project knowledge

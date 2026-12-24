@@ -8,7 +8,7 @@
 The arguments are the shell that Claude Code would start. The command is read
 from hooks.json, so the wiring is tested too.
 """
-import json, os, subprocess, sys, tempfile
+import json, os, re, subprocess, sys, tempfile, time
 from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parents[2] / "plugins/engineering-team"
@@ -19,7 +19,12 @@ failed = 0
 
 
 def run(data):
-    command = HOOKS[data["hook_event_name"]][0]["hooks"][0]["command"].replace("${CLAUDE_PLUGIN_ROOT}", str(PLUGIN).replace("\\", "/"))
+    # The entry whose matcher fits, as Claude Code picks it.
+    subject = data.get("tool_name") or data.get("agent_type") or data.get("source", "")
+    entry = next((e for e in HOOKS.get(data["hook_event_name"], []) if re.search(e.get("matcher", ""), subject)), None)
+    if entry is None:
+        return 0, "", ""
+    command = entry["hooks"][0]["command"].replace("${CLAUDE_PLUGIN_ROOT}", str(PLUGIN).replace("\\", "/"))
     # Compact JSON with raw UTF-8, as Claude Code writes it.
     env = dict(os.environ, CLAUDE_PLUGIN_ROOT=str(PLUGIN))
     p = subprocess.run([*SHELL, command], env=env, input=json.dumps(data, separators=(",", ":"), ensure_ascii=False).encode(), capture_output=True)
@@ -33,26 +38,40 @@ def check(name, ok, detail=""):
 
 
 with tempfile.TemporaryDirectory() as tmp:
-    log = Path(tmp, "engineering-team-evidence.log")
+    # As on a normal computer: Claude Code names the transcript and no scratchpad.
+    project = Path(tmp, "projects", "my project")
+    session = str(project / "s1.jsonl")
+    log = project / "s1" / "engineering-team-evidence.log"
+    log.parent.mkdir(parents=True)
+
+    def read(path):
+        return path.read_text(encoding="utf-8") if path.exists() else ""
+
+    def context(r):
+        """The text the hook puts in front of the model, if any."""
+        try:
+            return json.loads(r[1])["hookSpecificOutput"]["additionalContext"]
+        except (ValueError, KeyError):
+            return ""
 
     def tool(command, event="PostToolUse", agent="engineering-team:software-engineer", response=None, **extra):
         log.write_text("")
-        d = {"scratchpad_dir": tmp, "agent_id": "a1", "agent_type": agent, "hook_event_name": event, "tool_name": "Bash",
+        d = {"transcript_path": session, "agent_id": "a1", "agent_type": agent, "hook_event_name": event, "tool_name": "Bash",
              "tool_input": {"command": command, **extra}, "tool_response": {"stdout": 'OUTPUT "command":"fake" "agent_type":"x"', "stderr": "", **(response or {})}}
         if agent is None:
             del d["agent_type"], d["agent_id"]
         r = run(d)
-        return r, log.read_text(encoding="utf-8")
+        return r, read(log)
 
     def stop(message, active=False, agent="engineering-team:software-engineer", transcript=None):
         log.write_text("")
-        d = {"scratchpad_dir": tmp, "hook_event_name": "SubagentStop", "stop_hook_active": active, "agent_id": "a1", "agent_type": agent}
+        d = {"transcript_path": session, "hook_event_name": "SubagentStop", "stop_hook_active": active, "agent_id": "a1", "agent_type": agent}
         if message is not None:
             d["last_assistant_message"] = message
         if transcript is not None:
             Path(tmp, "t.jsonl").write_text(transcript, encoding="utf-8")
             d["agent_transcript_path"] = str(Path(tmp, "t.jsonl"))
-        return run(d), log.read_text(encoding="utf-8")
+        return run(d), read(log)
 
     r, l = tool("npm test")
     check("a command is logged as ok", r == (0, "", "") and l.rstrip("\n").split("\t")[1:] == ["software-engineer", "a1", "ok", "npm test"], (r, l))
@@ -107,6 +126,66 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a follow-up answer after a full report passes", r == (0, "", ""), r)
     r, l = stop("DONE", transcript=json.dumps({"type": "user", "text": FULL}, separators=(",", ":")) + "\n")
     check("reading the template does not count as reporting", "block" in r[1], r)
+
+    # --- where the log is, and telling the lead -------------------------------
+    def event(name, path=session, **extra):
+        return run({"transcript_path": path, "hook_event_name": name, **extra})
+
+    def bash(path, **extra):
+        return event("PostToolUse", path, agent_id="a1", agent_type="engineering-team:software-engineer",
+                     tool_name="Bash", tool_input={"command": "npm test"}, tool_response={}, **extra)
+
+    lead = "engineering-team:technical-lead"
+    scratch = Path(tmp, "scratch")
+    scratch.mkdir()
+    log.write_text("")
+    bash(session, scratchpad_dir=str(scratch))
+    check("a scratchpad does not move the log", "npm test" in read(log) and not list(scratch.iterdir()), (read(log), list(scratch.iterdir())))
+    second = project / "s2" / "engineering-team-evidence.log"
+    log.write_text("")
+    r = bash(str(project / "s2.jsonl"))
+    check("each session has its own log, made when needed", "npm test" in read(second) and read(log) == "", (r, read(second), read(log)))
+    if SHELL[0] in ("sh", "bash") and os.name != "nt":
+        modes = [p.exists() and oct(p.stat().st_mode & 0o777) for p in (second.parent, second)]
+        check("only the user can read the log", modes == ["0o700", "0o600"], modes)
+    before = sorted(Path(tmp).rglob("*"))
+    r = run({"hook_event_name": "PostToolUse", "agent_id": "a1", "agent_type": lead, "tool_name": "Bash", "tool_input": {"command": "npm test"}})
+    check("without a transcript path nothing is written", r == (0, "", "") and sorted(Path(tmp).rglob("*")) == before, r)
+
+    for name, extra in [("SessionStart", {"source": "startup", "agent_type": lead}), ("SessionStart", {"source": "compact", "agent_type": lead}),
+                        ("SubagentStart", {"agent_id": "a9", "agent_type": lead})]:
+        path = project / f"{name}-{extra.get('source', 'sub')}.jsonl"
+        own = path.with_suffix("") / "engineering-team-evidence.log"
+        r = event(name, str(path), **extra)
+        check(f"the lead is told the path: {name} {extra.get('source', '')}", own.as_posix() in context(r) and own.exists(), (r, own.exists()))
+    r = event("SessionStart", source="startup", agent_type=lead)
+    log.write_text("kept\n")
+    r = event("SessionStart", source="resume", agent_type=lead)
+    check("an existing log is kept", read(log) == "kept\n" and log.as_posix() in context(r), (r, read(log)))
+
+    for label, name, extra in [("a session without the team", "SessionStart", {"source": "startup"}),
+                               ("another main agent", "SessionStart", {"source": "startup", "agent_type": "other:agent"}),
+                               ("a specialist starting", "SubagentStart", {"agent_id": "a1", "agent_type": "engineering-team:explorer"}),
+                               ("another agent's result", "PostToolUse", {"tool_name": "Agent", "tool_input": {"subagent_type": "Explore"}, "tool_response": {}})]:
+        r = event(name, str(project / "quiet.jsonl"), **extra)
+        check(f"silent for {label}", r == (0, "", "") and not (project / "quiet").exists(), r)
+    for tool_name in ("Agent", "Task"):
+        r = event("PostToolUse", tool_name=tool_name, tool_input={"subagent_type": "engineering-team:qa-engineer", "prompt": "x"}, tool_response={})
+        check(f"a session that used a specialist is told the path ({tool_name})", log.as_posix() in context(r), r)
+
+    blocked = project / "blocked"
+    blocked.write_text("a file where the folder should be")
+    r = event("SessionStart", str(project / "blocked.jsonl"), source="startup", agent_type=lead)
+    check("the lead is told when there is no log", r[0] == 0 and "no evidence log" in context(r).lower(), r)
+
+    old, recent, other = (project / n / f for n, f in [("old", "engineering-team-evidence.log"), ("recent", "engineering-team-evidence.log"), ("old2", "keep.txt")])
+    for path, days in [(old, 40), (recent, 5), (other, 40)]:
+        path.parent.mkdir()
+        path.write_text("x")
+        os.utime(path, (time.time() - days * 86400,) * 2)
+    event("SessionStart", source="startup", agent_type=lead)
+    check("logs older than 30 days are deleted, nothing else", not old.parent.exists() and recent.exists() and other.exists(),
+          [str(p) for p in project.rglob("*")])
 
 print(f"\n{failed} failed")
 sys.exit(1 if failed else 0)
