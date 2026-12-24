@@ -70,8 +70,9 @@ off by a usage limit were repeated. Evals and test sessions cost $25 at list
 price. One independent review found placeholders, commands the first rules let
 through (another branch's files with `git switch -c name ref`, `xargs`, message
 files outside the project) and heredoc folding that could hide commands that
-ran; all fixed with tests. CI passed on Linux and Windows; **macOS never got a
-runner**, so the new hook code is not tested on macOS.
+ran; all fixed with tests. CI passed on Linux and Windows. **The macOS job was
+cancelled twice without getting a runner**; the hook tests pass on Linux with
+`original-awk`, the awk macOS ships, but nothing was run on a Mac.
 
 ### 0.5.1 record
 
