@@ -38,6 +38,33 @@ try {
         return $Text.Replace('\', '\\').Replace('"', '\"').Replace("`r", '\r').Replace("`n", '\n').Replace("`t", '\t')
     }
 
+    # A heredoc body is data, so only its length is kept, unless a shell runs it.
+    function Compress-Heredoc([string]$Text) {
+        $lines = $Text.Split("`n")
+        $out = New-Object System.Collections.Generic.List[string]
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            $out.Add($lines[$i])
+            $rest = $lines[$i].Replace('<<<', ' ')
+            $shell = $rest -cmatch '(^|[ |;&(/])(sh|bash|zsh|dash|ksh|ssh|pwsh|powershell)([ <]|$)'
+            $last = $i
+            foreach ($match in [regex]::Matches($rest, '<<(-?)[ ]*["''\\]?([A-Za-z_][A-Za-z0-9_]*)')) {
+                $word = $match.Groups[2].Value
+                for ($end = $last + 1; $end -lt $lines.Count; $end++) {
+                    $candidate = $lines[$end] -creplace '\r$', ''
+                    if ($match.Groups[1].Value) { $candidate = $candidate.TrimStart("`t") }
+                    if ($candidate -ceq $word) { break }
+                }
+                if ($end -ge $lines.Count) { continue }
+                if ($shell) { for ($k = $last + 1; $k -lt $end; $k++) { $out.Add($lines[$k]) } }
+                elseif ($end -gt $last + 1) { $out.Add("[$($end - $last - 1) lines not shown]") }
+                $out.Add($lines[$end])
+                $last = $end
+            }
+            $i = $last
+        }
+        return ($out -join "`n")
+    }
+
     # The log sits in the session's own folder, next to its transcript: Claude
     # Code gives that path to every hook, and reading there needs no prompt.
     $logName = 'engineering-team-evidence.log'
@@ -121,8 +148,11 @@ try {
             $toolInput = Get-Field $data 'tool_input'
             # Also covers a command that was moved to the background when it timed out.
             if ((Get-Field $toolInput 'run_in_background') -eq $true -or (Get-Field (Get-Field $data 'tool_response') 'backgroundTaskId')) { $status = 'started' }
-            $command = Format-Line (Hide-Secret ([string](Get-Field $toolInput 'command')))
-            if ($command.Length -gt 600) { $command = $command.Substring(0, 600) + ' ...[cut]' }
+            $command = Format-Line (Compress-Heredoc (Hide-Secret ([string](Get-Field $toolInput 'command'))))
+            # A very long line keeps its start and its end.
+            if ($command.Length -gt 4000) {
+                $command = $command.Substring(0, 1500) + " ...[cut $($command.Length - 4000) characters]... " + $command.Substring($command.Length - 2500)
+            }
             Add-Record $status $command
         }
         'SubagentStop' {

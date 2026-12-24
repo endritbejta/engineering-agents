@@ -110,8 +110,9 @@ time, agent, agent id, status and command, separated by tabs.
 - `ok` means Claude Code reported success, `FAILED` an error, and `started` that
   it was still running in the background, so its result is unknown. A pipe or
   `|| true` can hide a failure behind `ok`, so read the command too.
-- Commands are JSON-escaped, likely secrets read `[redacted]`, and a long command
-  ends in `...[cut]`.
+- Commands are JSON-escaped and likely secrets read `[redacted]`. The body of a
+  heredoc reads `[N lines not shown]`, unless a shell ran it. A very long command
+  keeps its start and its end around `...[cut N characters]...`.
 - `INCOMPLETE` means a specialist finished without a complete report even after
   being asked again. Treat its work as unverified.
 - A claimed check that is missing, `FAILED` or `started` is not evidence: run it

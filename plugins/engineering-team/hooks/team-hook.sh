@@ -40,6 +40,49 @@ redact() {
     -e "s/(sshpass +-p *)[^ ]+/\\1[redacted]/g"
 }
 
+# One readable line that never loses a command. A heredoc body is data, so only
+# its length is kept, unless a shell runs it; then a very long line keeps its
+# start and its end. Works on the JSON-escaped text, where a newline is \n.
+shorten() {
+  LC_ALL=C awk '
+    function add(x) { out = out (started++ ? "\\n" : "") x }
+    {
+      # Set escaped backslashes aside, so \\n is not read as a newline.
+      parts = split($0, part, /\\\\/)
+      text = part[1]
+      for (i = 2; i <= parts; i++) text = text "\001" part[i]
+      n = split(text, line, /\\n/)
+      out = ""; started = 0
+      for (i = 1; i <= n; i++) {
+        add(line[i])
+        rest = line[i]; gsub(/<<</, " ", rest)
+        shell = (rest ~ /(^|[ |;&(\/])(sh|bash|zsh|dash|ksh|ssh|pwsh|powershell)([ <]|$)/)
+        last = i
+        while (match(rest, /<<-?[ ]*(\\"|\047|\001)?[A-Za-z_][A-Za-z0-9_]*/)) {
+          word = substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH)
+          tabs = (word ~ /^<<-/)
+          sub(/^<<-?[ ]*(\\"|\047|\001)?/, "", word)
+          for (end = last + 1; end <= n; end++) {
+            candidate = line[end]; sub(/\\r$/, "", candidate)
+            if (tabs) while (sub(/^\\t/, "", candidate)) { }
+            if (candidate == word) break
+          }
+          if (end > n) continue   # no end in sight: not a heredoc
+          if (shell) for (k = last + 1; k < end; k++) add(line[k])
+          else if (end > last + 1) add("[" (end - last - 1) " lines not shown]")
+          add(line[end])
+          last = end
+        }
+        i = last
+      }
+      if (length(out) > 4000)
+        out = substr(out, 1, 1500) " ...[cut " (length(out) - 4000) " characters]... " substr(out, length(out) - 2499)
+      parts = split(out, part, /\001/)
+      for (i = 1; i <= parts; i++) printf "%s%s", (i > 1 ? "\\\\" : ""), part[i]
+      printf "\n"
+    }'
+}
+
 # The log sits in the session's own folder, next to its transcript: Claude Code
 # gives that path to every hook, and reading there needs no permission prompt.
 log_name=engineering-team-evidence.log
@@ -106,10 +149,7 @@ case "$event" in
     [ "$event" = PostToolUseFailure ] && status=FAILED
     # Also covers a command that was moved to the background when it timed out.
     case "$input" in *'"run_in_background":true'* | *'"backgroundTaskId":"'*) status=started ;; esac
-    command=$(field command | redact)
-    short=$(printf '%s' "$command" | cut -c1-600)
-    [ "$short" = "$command" ] || short="$short ...[cut]"
-    record "$status" "$short"
+    record "$status" "$(field command | redact | shorten)"
     ;;
   SubagentStop)
     message=$(field last_assistant_message)
