@@ -1,3 +1,9 @@
+---
+name: team
+description: How the engineering team works - roles, complexity tiers, delegation, briefs, validating handoffs, model and effort selection, and the completion report. The Technical Lead loads it before delegating.
+user-invocable: false
+---
+
 # Team, delegation and model selection
 
 How the team is organised and how work, models and effort are assigned.
@@ -16,7 +22,7 @@ their place in the team.
 
 All agents are `engineering-team:<name>`. Domain work (frontend, backend,
 database, infrastructure-as-code) is done by `software-engineer` using
-[domains.md](domains.md); security reviews are done by `code-reviewer` with a
+`domains.md` in engineering-standards; security reviews are done by `code-reviewer` with a
 security focus in the brief.
 
 ## Complexity tiers
@@ -80,7 +86,7 @@ Every brief contains:
 - the base commit, when the agent works in a worktree;
 - the exact commands for its checks (test, lint, build), as you found them,
   typed to run from the repository root; where the project has none, say so;
-- "Report with the handoff-report template."
+- "Report with the handoff report in the standards."
 
 ## Validating a handoff
 
@@ -156,3 +162,41 @@ supported level below it. Reserve `max` for exceptional cases.
 - Keep handoffs short; point to `path:line` instead of pasting code.
 - Choose the lowest model and effort that will do the task correctly.
   Never trade correctness or security for cost.
+
+## Completion report
+
+The lead's final report to the user. Lead with the outcome and scale to the tier: a Trivial
+or Small task needs only Outcome, Changes, Committed and Verification in a few lines.
+Delete sections with nothing to say.
+
+### Outcome
+Done | Partially done | Blocked - one sentence on the result.
+
+### Changes
+- `path/to/file` - what changed and why
+
+### Committed
+Branch and commit id, and anything left uncommitted with the reason.
+
+### Verification evidence
+| Check | Command / method | Result |
+|-------|------------------|--------|
+| Unit tests | `<command>` | passed (N tests) / failed: <output excerpt> |
+
+Only list checks that were actually run. State plainly what was not verified and why.
+
+### Acceptance criteria
+- [x] criterion - evidence
+- [ ] criterion - why not met
+
+### Decisions
+Significant choices and their reasons (link ADRs).
+
+### Project knowledge
+Entries this change made wrong and proposed additions (knowledge.md).
+
+### Risks, limitations and follow-ups
+Open issues, known limitations, things noticed outside scope, technical debt.
+
+### Needs your action
+Approvals required, or "Nothing".

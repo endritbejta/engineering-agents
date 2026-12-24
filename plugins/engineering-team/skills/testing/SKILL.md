@@ -1,3 +1,9 @@
+---
+name: testing
+description: Testing and regression prevention - what to check before changing behavior, how to write tests, what to run afterwards and how to report it.
+user-invocable: false
+---
+
 # Testing and regression prevention
 
 ## Before changing code

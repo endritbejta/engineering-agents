@@ -64,7 +64,7 @@ announce() { # event name
   [ -n "$log" ] || return 0
   if open_log; then
     text="Evidence log of this session: $log
-It lists the shell commands team agents ran. Read it before you accept a claim that a check ran (team.md, Evidence log)."
+It lists the shell commands team agents ran. Read it before you accept a claim that a check ran (team skill, Evidence log)."
   else
     text="There is no evidence log in this session: the plugin cannot write $log. Say so in your report, and verify claims yourself."
   fi
@@ -138,7 +138,7 @@ case "$event" in
     [ -n "$missing" ] || exit 0
     case "$input" in
       *'"stop_hook_active":true'*) record INCOMPLETE "report still lacks: $missing" ;;
-      *) printf '{"decision":"block","reason":"Your handoff report lacks: %s. Send the complete report using the handoff-report template from the engineering-standards skill. Report only checks you actually ran; write \\"none\\" where that is true."}\n' "$missing" ;;
+      *) printf '{"decision":"block","reason":"Your handoff report lacks: %s. Send the complete report using the handoff report in the engineering-standards skill. Report only checks you actually ran; write \\"none\\" where that is true."}\n' "$missing" ;;
     esac
     ;;
 esac

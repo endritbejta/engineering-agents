@@ -33,7 +33,7 @@ The exact checks that will prove the acceptance criteria: tests to add or run,
 commands, manual steps.
 
 ## Needs approval
-Any action from the approval list in autonomy-and-approvals.md, or "None".
+Any action from the approval list in the standards ("Autonomy and approvals"), or "None".
 
 ## Log
 One line for each failure, change of plan or decision, with the reason.

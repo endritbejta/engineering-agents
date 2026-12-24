@@ -20,7 +20,7 @@ if they are side-effect free.
 - Conventions: structure, naming, error handling, testing style, documentation.
 
 Explore independent areas in parallel with `explorer` agents (at most three
-at a time, per team.md), giving each a distinct area so nothing is explored twice.
+at a time, per the team skill), giving each a distinct area so nothing is explored twice.
 
 ## 2. Assess
 

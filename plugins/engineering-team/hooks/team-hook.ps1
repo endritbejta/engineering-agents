@@ -72,7 +72,7 @@ try {
     function Send-Path([string]$EventName) {
         if (-not $log) { return }
         $text = if (Open-Log) {
-            "Evidence log of this session: $log`nIt lists the shell commands team agents ran. Read it before you accept a claim that a check ran (team.md, Evidence log)."
+            "Evidence log of this session: $log`nIt lists the shell commands team agents ran. Read it before you accept a claim that a check ran (team skill, Evidence log)."
         }
         else {
             "There is no evidence log in this session: the plugin cannot write $log. Say so in your report, and verify claims yourself."
@@ -140,7 +140,7 @@ try {
                 Add-Record 'INCOMPLETE' "report still lacks: $missing"
             }
             else {
-                $reason = "Your handoff report lacks: $missing. Send the complete report using the handoff-report template from the engineering-standards skill. Report only checks you actually ran; write `"none`" where that is true."
+                $reason = "Your handoff report lacks: $missing. Send the complete report using the handoff report in the engineering-standards skill. Report only checks you actually ran; write `"none`" where that is true."
                 [Console]::Out.WriteLine((@{ decision = 'block'; reason = $reason } | ConvertTo-Json -Compress))
             }
         }
