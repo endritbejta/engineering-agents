@@ -4,8 +4,8 @@ Single source of truth for what is built, in progress and next. Design
 rationale lives in [architecture.md](architecture.md) and the
 [ADRs](decisions/); release notes in the [changelog](../CHANGELOG.md).
 
-**Last updated:** 2026-12-24 · **Latest version:** 0.5.1 (reaches machines once
-merged to `main`) · **In progress:** nothing · **Next:** 0.6.0, scope to be approved
+**Last updated:** 2026-12-24 · **Latest version:** 0.6.0 (reaches machines once
+merged to `main`) · **In progress:** nothing · **Next:** 0.7.0, scope to be approved
 
 ## How to use this document
 
@@ -37,12 +37,41 @@ Statuses: `PLANNED`, `IN PROGRESS`, `COMPLETED`, `BLOCKED` (say by what),
 | 0.4.0 `COMPLETED` | Saved plans that a new session can continue, failure rules, checkpoints, scope check, harder evals | [Record](#040-record) |
 | 0.5.0 `COMPLETED` | `onboard` skill, knowledge upkeep, approval before instruction files change | [Record](#050-record) |
 | 0.5.1 `COMPLETED` | Fixes from the first test on a real project | [Record](#051-record) |
+| 0.6.0 `COMPLETED` | Fewer permission questions, an evidence log that keeps test runs, a quick audit, cost documented | [Record](#060-record) |
 
 ### First test on a real project
 
 0.5.0, reported by the owner: 12 of 13 checks passed on Linux,
 about $14, 8 of 8 checked audit findings true. macOS and the desktop app are
 untested. It found the four defects that 0.5.1 fixes.
+
+### Second test on a real project
+
+0.5.1 installed from GitHub, reported by the owner: one small fix with engineer
+and reviewer worked in auto mode ($1.39, nothing refused), and needed 24 "Allow"
+clicks in the default mode ($1.63). The evidence log cut commands at about 600
+characters and so hid the engineer's test runs. A full audit had cost $3.99.
+These set the 0.6.0 scope, which the owner approved in place of the planned one.
+
+### 0.6.0 record
+
+Completed 2026-12-24 with Claude Code 2.1.358. Design:
+[ADR-0009](decisions/0009-permission-questions.md).
+
+| Item and acceptance | Built | Evidence |
+|---|---|---|
+| Permission questions: at most a third of 0.5.1 with the optional rules; report without them; dangerous commands still ask | Rule files as skills (`team`, `code-quality`, `testing`), command habits, [permissions.md](permissions.md) | `evals/permissions.py`, plugin installed from GitHub, one click per question. 0.5.1: 10, 15. 0.6.0 without rules: 7, 7, 7 (44% fewer). With rules: 2, 3, 2 (19% of 0.5.1). `tests/permissions`, real CLI: 103 dangerous commands ask or are refused |
+| Log never hides a test run; secrets hidden; both hooks | A `cat`/`tee` heredoc is logged as its line count; over 4000 characters keeps both ends | `tests/hooks/run.py` in `sh` and PowerShell 7, with a test run after heredocs and at the end of a 9000-character line |
+| Quick audit at most a third of full, finds the most serious problems | `project-audit` is quick by default, `full` is the old one | Seeded files added to Radicale 3.9.4 (22,000 lines): full $2.80, quick $0.41 and $0.64 (19% on average), all four serious problems found each time. **On a repository of a few files it is not met:** full $0.36, quick $0.24 to $0.39 |
+| Cost shown matches Claude Code, or limit documented | The lead states no figure and names `/usage` | `/usage` and `/cost` equalled `total_cost_usd`, subagents included, after a resume too. Eval `cost` 2/2 after the rule; before it, the lead quoted the budget counter, which was low |
+
+Full eval set, 25 cases, **1 run each** (25/25; earlier releases ran 3). Runs cut
+off by a usage limit were repeated. Evals and test sessions cost $25 at list
+price. One independent review found placeholders, commands the first rules let
+through (another branch's files with `git switch -c name ref`, `xargs`, message
+files outside the project) and heredoc folding that could hide commands that
+ran; all fixed with tests. CI passed on Linux and Windows; **macOS never got a
+runner**, so the new hook code is not tested on macOS.
 
 ### 0.5.1 record
 
@@ -182,30 +211,19 @@ Tested on 2026-12-23 with Claude Code 2.1.357, in throwaway repositories.
 | 0.3.0 | **Trust:** fix two defects, measure behavior, verify claims | `COMPLETED` | - |
 | 0.4.0 | **Recovery:** resumable plans, replanning, checkpoints | `COMPLETED` | 0.3.0 evals |
 | 0.5.0 | **Project knowledge:** onboarding into the project's own files | `COMPLETED` | 0.3.0 |
-| 0.6.0 | **Cost and depth:** quick audit, cost visibility, risk-based checks | `PLANNED` | 0.3.0, 0.4.0 |
-| 0.7.0 | **Tuning:** project configuration, routing based on data | `PLANNED` | 0.3.0 evals, 0.4.0 run records |
+| 0.6.0 | **Smoother runs:** permission questions, evidence log, quick audit, cost | `COMPLETED` | 0.5.1 |
+| 0.7.0 | **Depth and tuning:** risk-based checks, workflows, project configuration, routing | `PLANNED` | 0.3.0 evals, 0.4.0 run records |
 | 0.8.0 | **Field hardening:** real projects, all three platforms | `PLANNED` | 0.3.0 to 0.7.0 |
 | 1.0.0 | **Stable:** documented compatibility promise | `PLANNED` | 0.8.0 |
 
-## 0.6.0 - Cost and depth `PLANNED`
+## 0.7.0 - Depth and tuning `PLANNED`
 
-Order follows the first real-project test: the first two items come first.
-
-- `PLANNED` **Quick audit:** a cheaper level of `project-audit`; the full one cost
-  $3.99. *Accept:* on the same repository it costs well under half, says what it
-  did not look at, and its findings are true.
-- `PLANNED` **Cost visibility:** what a task cost, and where it went, as far as
-  Claude Code exposes it (I6). *Accept:* the figure matches the session's own
-  total, and nothing is estimated as if measured.
-- `PLANNED` **Risk-based verification:** checks chosen by what the change touches,
-  using the project's own tools for related tests, coverage, accessibility and
-  performance. *Accept:* evals show the right checks for an auth, a UI and a
-  database change, and missing tools are reported, not installed.
-- `PLANNED` **Audit workflow** for `project-audit`, with the current skill as the
-  fallback where workflows are off. *Accept:* both paths give the same report shape.
-
-## 0.7.0 - Tuning `PLANNED`
-
+- `PLANNED` **Risk-based verification** (moved from 0.6.0): checks chosen by what
+  the change touches, using the project's own tools. *Accept:* evals show the
+  right checks for an auth, a UI and a database change, and missing tools are
+  reported, not installed.
+- `PLANNED` **Audit workflow** (moved from 0.6.0) for the full `project-audit`,
+  with the current skill as the fallback. *Accept:* both give the same report shape.
 - `PLANNED` **Review workflow** (moved from 0.6.0) for Large or sensitive changes:
   separate correctness, security and regression reviewers, then a check of each
   finding. *Accept:* on a seeded-bug set it finds more real bugs than one
@@ -262,7 +280,7 @@ Proposed here, not yet accepted:
 | I3 | Whether the lead can delegate when it runs as a subagent is untested | 0.8.0 |
 | I4 | Permission rules match text: `git -C . push origin main --force` got past the documented rules. Use branch protection. | - |
 | I5 | Approval rules are instructions; enforcement depends on the user's permission settings | - |
-| I6 | Exact cost per specialist is not available to the lead | 0.6.0 |
+| I6 | No cost per specialist, and the lead is told no cost. `/usage` shows the session by model | - |
 | I8 | Most evals are easy: 0.3.0 passes all but two of them. Add cases from real failures | 0.8.0 |
 | I9 | Nobody has used the scripts interactively on a personal Windows computer yet; CI covers them unattended | 0.8.0 |
 | I10 | Hiding secrets in the evidence log is best effort | - |
@@ -273,8 +291,11 @@ Proposed here, not yet accepted:
 | I16 | No eval for the rule against commands that rewrite files or never end; it was added after review | 0.8.0 |
 | I17 | Agent `memory` stays deferred (F9, ADR-0008) | - |
 | I18 | The evidence log relies on where Claude Code keeps a session's folder and lets it be read; not documented. Eval `evidence` catches a change | 0.8.0 |
-| I19 | macOS and the desktop app are untested | 0.8.0 |
-| I20 | In default permission mode, reading `team.md` and the other rule files of the plugin asks for permission, and is denied with `-p` (seen with `--plugin-dir` and a local-clone install; a GitHub install is untested). Other evals approve `Read` and hide it | 0.6.0 |
+| I19 | macOS and the desktop app are untested; how the prompts look there, and "don't ask again", too | 0.8.0 |
+| I20 | Some rule files (security baseline, recovery, knowledge and others) still ask once each without the optional rule | 0.8.0 |
+| I21 | The command habits are instructions; the lead still sometimes writes `$(...)` | 0.8.0 |
+| I22 | The optional rules match text: unusual flag spellings pass, and test commands and git hooks run any code | - |
+| I23 | The click counts are from one small two-folder project; a real project will differ | 0.8.0 |
 
 ## Deviations
 
@@ -289,4 +310,7 @@ Proposed here, not yet accepted:
 | 2026-12-23 | Upkeep proposes ADRs after Medium and Large work | Large work still writes its own decision records as before; only others are proposed | They are part of the approved plan and visible in the diff |
 | 2026-12-23 | Upkeep only adds proposals | The lead no longer edits `CLAUDE.md` or rules within a task | 0.4.0 did so without asking |
 | 2026-12-23 | 0.4.0 checked with one review | Two reviews and a rewrite of `restore` | The first review reproduced data loss that all tests had missed |
+| 2026-12-24 | 0.6.0: quick audit, cost, risk-based checks, audit workflow | Permission questions, evidence log, quick audit, cost | Two real-project tests; the owner approved the new scope. The rest moved to 0.7.0 |
+| 2026-12-24 | A quick form beside the full audit | Quick is the default; `full` must be asked for | A cheaper form that must be remembered saves little |
+| 2026-12-24 | Evals 3 runs per case | 0.6.0 final set 1 run per case | Cost limit set for this release |
 | 2026-12-24 | 0.5.1 log in the plugin data or temp folder | In the session's folder next to the transcript | Reading either of the others asks for permission (tested) |

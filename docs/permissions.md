@@ -10,6 +10,10 @@ alone, because three agents work and each one is checked. You have three choices
 | Add the rules below | Edits, and anything not listed | Listed commands run without asking |
 | Use auto mode | What its safety check blocks | A model, not you, decides what is safe |
 
+In a test of one small fix with an engineer and a reviewer, one "Allow" per
+question: 10 and 15 questions with 0.5.1, 7 with 0.6.0, and 2 to 3 with the rules
+below. Your project will differ.
+
 ## Optional allow rules
 
 A plugin cannot grant itself permissions, and this one does not try. Nothing

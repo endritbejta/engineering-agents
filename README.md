@@ -230,7 +230,8 @@ settings,** which the plugin cannot change.
 
 In the default mode Claude Code asks before edits and commands, and a team asks
 more than one agent. [docs/permissions.md](docs/permissions.md) has a small set
-of allow rules you can copy, what they do not protect against, and auto mode.
+of allow rules you can copy, what they do not protect against, and auto mode. For
+one small fix in a test: 7 questions without the rules, 2 to 3 with them.
 
 ### Choose how much it may do alone
 
