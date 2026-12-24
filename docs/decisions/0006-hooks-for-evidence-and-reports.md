@@ -65,7 +65,9 @@ cloud container, so from 0.3.0 to 0.5.0 nobody noticed. The report check
   `transcript_path`, which every hook gets, and is the same in every setup.
 - The hook tells the lead that path: when the lead's session or subagent starts,
   and whenever a team specialist returns. It says so when the log cannot be written.
-- Only the user can read the file. The hook deletes logs older than 30 days.
+- Only the user can read the file (on Windows it has the permissions of the
+  folder, which in the user profile is the same). When a lead session starts,
+  the hook deletes logs older than 30 days.
 
 **Why this folder** (tested with 2.1.358, default permission mode):
 

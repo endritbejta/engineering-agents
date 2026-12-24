@@ -58,6 +58,8 @@ When unsure between two tiers, pick the higher one for risk-related work
 ### Parallel engineers in worktrees
 
 1. Commit the team's work so far: a worktree never contains uncommitted changes.
+   Do this even if it is unfinished, say so in the message, and finish it in a
+   later commit (the exception to the commit rule in SKILL.md).
    Leave uncommitted changes that the user made alone, and ask if the engineers
    need them.
 2. Start each engineer with `isolation: "worktree"`. Put the base commit (the

@@ -75,9 +75,10 @@ The user's request and the project's own conventions come first. Otherwise:
 On the default branch, create the branch first. Partial work, and work that
 breaks a check, stays uncommitted; a check that already failed before your
 change does not count, so commit and report the failure. Never commit the user's own uncommitted changes; where yours
-are in the same file, leave that file uncommitted. The lead commits (team.md),
-and every report that changed files says what is committed (branch and commit)
-and what is not, with the reason.
+are in the same file, leave that file uncommitted, with everything that would be
+broken without it. The lead commits (team.md, which has the one exception, for
+worktrees), and its report on any change to files says what is committed (branch
+and commit) and what is not, with the reason.
 
 ## Detailed standards
 

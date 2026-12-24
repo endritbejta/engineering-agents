@@ -6,6 +6,8 @@ try {
     $raw = $reader.ReadToEnd()
     if (-not ($raw.Contains('"agent_type":"engineering-team:') -or $raw.Contains('"subagent_type":"engineering-team:'))) { exit 0 }
     $data = $raw | ConvertFrom-Json
+    # Claude Code reads UTF-8; a path in the answer can hold any letter.
+    [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 
     function Get-Field($Object, [string]$Name) {
         if ($null -ne $Object -and $Object.PSObject.Properties[$Name]) { return $Object.$Name }

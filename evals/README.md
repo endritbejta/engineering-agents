@@ -10,7 +10,7 @@ python3 evals/run.py
 Each run starts the Technical Lead in a small throwaway repository and checks
 the tool calls it made and the files it left behind. The checks are plain code;
 no model grades another. Whenever an agent ran a command, the evidence log must
-have it.
+have at least one command on record.
 
 Sessions start as on a normal computer, also inside a cloud container: without
 `CLAUDE_CODE_REMOTE` and `CLAUDE_CODE_ENTRYPOINT`, which change what Claude Code

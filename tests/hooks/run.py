@@ -39,7 +39,7 @@ def check(name, ok, detail=""):
 
 with tempfile.TemporaryDirectory() as tmp:
     # As on a normal computer: Claude Code names the transcript and no scratchpad.
-    project = Path(tmp, "projects", "my project")
+    project = Path(tmp, "projects", "my project Jürgen")
     session = str(project / "s1.jsonl")
     log = project / "s1" / "engineering-team-evidence.log"
     log.parent.mkdir(parents=True)

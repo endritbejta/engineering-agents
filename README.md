@@ -260,7 +260,8 @@ In team sessions, a hook writes each shell command an agent runs, and whether
 it succeeded, to `engineering-team-evidence.log` in that session's folder under
 `~/.claude/projects/` (or your `CLAUDE_CONFIG_DIR`). The lead is told the path
 and uses the log to check claims such as "tests passed"; only your user can read
-it, and it is deleted after 30 days. It never stores command output, and it hides
+it, and a later session led by the Technical Lead deletes it once it is 30 days
+old. It never stores command output, and it hides
 values that look like secrets, on a best-effort basis. Other sessions are
 ignored. Before 0.5.1 this log was written only in cloud containers. Details:
 [ADR-0006](docs/decisions/0006-hooks-for-evidence-and-reports.md).

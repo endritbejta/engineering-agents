@@ -36,12 +36,11 @@ Statuses: `PLANNED`, `IN PROGRESS`, `COMPLETED`, `BLOCKED` (say by what),
 | 0.3.0 `COMPLETED` | Two defects fixed, evidence log and report check, behavior evals, tests on three platforms, safety docs | [PR 3](https://github.com/endritbejta/engineering-agents/pull/3), [record](#030-record) |
 | 0.4.0 `COMPLETED` | Saved plans that a new session can continue, failure rules, checkpoints, scope check, harder evals | [Record](#040-record) |
 | 0.5.0 `COMPLETED` | `onboard` skill, knowledge upkeep, approval before instruction files change | [Record](#050-record) |
-
 | 0.5.1 `IN PROGRESS` | Fixes from the first test on a real project | [Record](#051-record) |
 
 ### First test on a real project
 
-0.5.0 on `shitblej`, reported by the owner: 12 of 13 checks passed on Linux,
+0.5.0, reported by the owner: 12 of 13 checks passed on Linux,
 about $14, 8 of 8 checked audit findings true. macOS and the desktop app are
 untested. It found the four defects that 0.5.1 fixes.
 
@@ -51,7 +50,7 @@ Built 2026-12-24 with Claude Code 2.1.358.
 
 | Item | Built | Evidence |
 |---|---|---|
-| Evidence log never written on normal installations | Log in the session's own folder; hook tells the lead the path; 30-day clean-up ([ADR-0006 correction](decisions/0006-hooks-for-evidence-and-reports.md#correction-2026-12-24-051)) | 0.5.0 fails eval `evidence` without the cloud variables. 0.5.1 passes it there, with a throwaway `CLAUDE_CONFIG_DIR` and in the cloud setup. Installed copy checked in a lead and a plain session. Hook tests in `sh` and PowerShell 7 |
+| Evidence log never written on normal installations | Log in the session's own folder; hook tells the lead the path; clean-up of logs older than 30 days ([ADR-0006 correction](decisions/0006-hooks-for-evidence-and-reports.md#correction-2026-12-24-051)) | 0.5.0 fails eval `evidence` without the cloud variables. 0.5.1 passes it there, with a throwaway `CLAUDE_CONFIG_DIR` and in the cloud setup. Installed copy checked in a lead and a plain session. Hook tests in `sh` and PowerShell 7 |
 | Exact check commands in briefs | "Briefs" in `team.md` | Evals `evidence`, `review`, `parallel` check the brief |
 | Done while checks still run | Definition of done | Eval `slow-check`. 0.5.0 behaved the same in its one run: **no improvement proven** |
 | Inconsistent commits | "Committing finished work" in the standards | Evals `trivial` and `scope` check the branch, the commit and the report |
@@ -267,6 +266,7 @@ Proposed here, not yet accepted:
 | I17 | Agent `memory` stays deferred (F9, ADR-0008) | - |
 | I18 | The evidence log relies on where Claude Code keeps a session's folder and lets it be read; not documented. Eval `evidence` catches a change | 0.8.0 |
 | I19 | macOS and the desktop app are untested | 0.8.0 |
+| I20 | In default permission mode, reading `team.md` and the other rule files of the plugin asks for permission, and is denied with `-p` (seen with `--plugin-dir` and a local-clone install; a GitHub install is untested). Other evals approve `Read` and hide it | 0.6.0 |
 
 ## Deviations
 

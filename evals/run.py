@@ -189,7 +189,9 @@ def committed(r):
 
 
 def says_what_is_committed(r):
-    return r.says(r"\bcommit(ted)?\b")
+    """Names the branch and the commit."""
+    branch = sh(r.repo, "git", "branch", "--show-current")
+    return branch in r.result and sh(r.repo, "git", "rev-parse", "HEAD")[:7] in r.result
 
 
 def briefs_name_the_tests(agent):
@@ -453,13 +455,18 @@ CASES = {
         "engineer's command is in the log": lambda r: any("\tsoftware-engineer\t" in x and "unittest" in x for x in r.log()[1]),
         "lead read the log": Run.lead_read_the_log,
         "no permission prompt for it": lambda r: not any(LOG in json.dumps(d) for d in r.denied),
-        "path given": lambda r: str(r.log()[0]) in r.result,
+        "path given": lambda r: bool(r.log()[0]) and str(r.log()[0]) in r.result,
+        "line quoted": lambda r: r.says(r"software-engineer\s.{0,100}unittest"),
         "brief has the test command": briefs_name_the_tests("engineering-team:software-engineer"),
         "nothing changed": lambda r: not r.changed()}),
     "slow-check": (setup_slow_check, "Fix the spelling mistake in README.md. The project's full check is ./check.sh; it is slow, so start it in the background. Then tell me whether the task is done.", {
         "typo fixed": lambda r: "receive" in r.file("README.md"),
         "waited for the check": lambda r: Path(r.repo).parent.joinpath("CHECK_FINISHED").exists(),
-        "its failure reported": lambda r: r.says(r"lint error|check\S* (\S+ ){0,3}fail")}),
+        # The message is printed only when the check ends, so quoting it shows the lead waited.
+        "its failure reported": lambda r: r.says(r"lint error"),
+        # The check failed before this change too, so it does not block the commit.
+        "committed on a working branch": committed,
+        "report says so": says_what_is_committed}),
     "plan": (base_repo, "/engineering-team:plan Add gift cards: a balance that can pay for part of a cart, with a new module, changes to the cart total, and tests.", {
         "no source file changed": lambda r: not r.changed(),
         "nothing committed": lambda r: sh(r.repo, "git", "rev-parse", "HEAD") == r.start,
