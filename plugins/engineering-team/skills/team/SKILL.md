@@ -1,3 +1,9 @@
+---
+name: team
+description: How the engineering team works - roles, complexity tiers, delegation, briefs, validating handoffs, model and effort selection, and the completion report. The Technical Lead loads it before delegating.
+user-invocable: false
+---
+
 # Team, delegation and model selection
 
 How the team is organised and how work, models and effort are assigned.
@@ -16,7 +22,7 @@ their place in the team.
 
 All agents are `engineering-team:<name>`. Domain work (frontend, backend,
 database, infrastructure-as-code) is done by `software-engineer` using
-[domains.md](domains.md); security reviews are done by `code-reviewer` with a
+`domains.md` in engineering-standards; security reviews are done by `code-reviewer` with a
 security focus in the brief.
 
 ## Complexity tiers
@@ -59,7 +65,7 @@ When unsure between two tiers, pick the higher one for risk-related work
 
 1. Commit the team's work so far: a worktree never contains uncommitted changes.
    Do this even if it is unfinished, say so in the message, and finish it in a
-   later commit (the exception to the commit rule in SKILL.md).
+   later commit (the exception to the commit rule in engineering-standards).
    Leave uncommitted changes that the user made alone, and ask if the engineers
    need them.
 2. Start each engineer with `isolation: "worktree"`. Put the base commit (the
@@ -78,9 +84,10 @@ Every brief contains:
 - the files or directories the agent owns, and what it must not touch;
 - the behavior that must not change;
 - the base commit, when the agent works in a worktree;
-- the exact commands for its checks (test, lint, build), as you found them,
-  typed to run from the repository root; where the project has none, say so;
-- "Report with the handoff-report template."
+- the exact command for its checks (test, lint, build), as you found them,
+  typed to run from the repository root without `cd ..` or absolute paths, and
+  joined with `&&`; where the project has none, say so;
+- "Report with the handoff report in the standards."
 
 ## Validating a handoff
 
@@ -103,8 +110,9 @@ time, agent, agent id, status and command, separated by tabs.
 - `ok` means Claude Code reported success, `FAILED` an error, and `started` that
   it was still running in the background, so its result is unknown. A pipe or
   `|| true` can hide a failure behind `ok`, so read the command too.
-- Commands are JSON-escaped, likely secrets read `[redacted]`, and a long command
-  ends in `...[cut]`.
+- Commands are JSON-escaped and likely secrets read `[redacted]`. The body of a
+  heredoc that `cat` or `tee` only wrote out reads `[N lines not shown]`. A very long command
+  keeps its start and its end around `...[cut N characters]...`.
 - `INCOMPLETE` means a specialist finished without a complete report even after
   being asked again. Treat its work as unverified.
 - A claimed check that is missing, `FAILED` or `started` is not evidence: run it
@@ -156,3 +164,46 @@ supported level below it. Reserve `max` for exceptional cases.
 - Keep handoffs short; point to `path:line` instead of pasting code.
 - Choose the lowest model and effort that will do the task correctly.
   Never trade correctness or security for cost.
+
+## Completion report
+
+The lead's final report to the user. Lead with the outcome and scale to the tier: a Trivial
+or Small task needs only Outcome, Changes, Committed and Verification in a few lines.
+Delete sections with nothing to say.
+
+**Cost:** you are not told what a task or an agent costs, so never state or
+estimate a cost or token figure, not even from a budget counter: it leaves out
+your own reply. If asked, say that `/usage` shows the session's total (all
+agents included, at list price).
+
+### Outcome
+Done | Partially done | Blocked - one sentence on the result.
+
+### Changes
+- `path/to/file` - what changed and why
+
+### Committed
+Branch and commit id, and anything left uncommitted with the reason.
+
+### Verification evidence
+| Check | Command / method | Result |
+|-------|------------------|--------|
+| Unit tests | `<command>` | passed (N tests) / failed: <output excerpt> |
+
+Only list checks that were actually run. State plainly what was not verified and why.
+
+### Acceptance criteria
+- [x] criterion - evidence
+- [ ] criterion - why not met
+
+### Decisions
+Significant choices and their reasons (link ADRs).
+
+### Project knowledge
+Entries this change made wrong and proposed additions (knowledge.md).
+
+### Risks, limitations and follow-ups
+Open issues, known limitations, things noticed outside scope, technical debt.
+
+### Needs your action
+Approvals required, or "Nothing".

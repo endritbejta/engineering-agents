@@ -131,6 +131,7 @@ requests to the Technical Lead automatically, and you can ask for it by name
 ```text
 /engineering-team:onboard
 /engineering-team:project-audit
+/engineering-team:project-audit full
 /engineering-team:feature-development add CSV export to the reports page
 /engineering-team:bug-investigation checkout fails with 500 when the cart is empty
 ```
@@ -145,6 +146,22 @@ To make it the default in one repository, add this to that repository's
   "worktree": { "baseRef": "head" }
 }
 ```
+
+### Audits and cost
+
+`/engineering-team:project-audit` is the **quick** audit: one reviewer on a
+cheaper model, serious security and correctness problems only. Add `full` for
+architecture, code quality, tests, dependencies, operations and technical debt.
+Measured at list price: quick $0.25 to $0.65, full $0.40 on a
+repository of a few files and $2.80 on one of 22,000 lines ($3.99 on a larger
+real project with 0.5.1). A quick audit misses things: on the 22,000 line
+project both found the four serious seeded problems, and only the full one found
+further real defects, such as a revoked share link that kept working.
+
+To see what a session cost, run `/usage` in it (or add `--output-format json` to
+`claude -p` and read `total_cost_usd`). It includes every agent and is an
+estimate at list price; on a Pro or Max plan it is not your bill. The team is
+not told this figure, so it does not report one.
 
 ### Plan first, and continue later
 
@@ -204,10 +221,17 @@ The Technical Lead works autonomously on ordinary engineering and stops for
 explicit approval before destructive operations, irreversible database
 changes, production deployments and infrastructure changes, out-of-scope
 architectural changes, outward-facing actions and security-sensitive changes
-(full list: `autonomy-and-approvals.md` in the standards skill).
+(full list: "Autonomy and approvals" in the standards skill).
 
 Those are instructions. **Enforcement comes from Claude Code's permission
 settings,** which the plugin cannot change.
+
+### Fewer questions
+
+In the default mode Claude Code asks before edits and commands, and a team asks
+more than one agent. [docs/permissions.md](docs/permissions.md) has a small set
+of allow rules you can copy, what they do not protect against, and auto mode. For
+one small fix in a test: 7 questions without the rules, 2 to 3 with them.
 
 ### Choose how much it may do alone
 
@@ -262,7 +286,9 @@ it succeeded, to `engineering-team-evidence.log` in that session's folder under
 and uses the log to check claims such as "tests passed"; only your user can read
 it, and a later session led by the Technical Lead deletes it once it is 30 days
 old. It never stores command output, and it hides
-values that look like secrets, on a best-effort basis. Other sessions are
+values that look like secrets, on a best-effort basis. The body of a heredoc that
+`cat` or `tee` only writes out is logged as its line count. A command still over
+4000 characters keeps its start and its end; what is between is not logged. Other sessions are
 ignored. Before 0.5.1 this log was written only in cloud containers. Details:
 [ADR-0006](docs/decisions/0006-hooks-for-evidence-and-reports.md).
 
@@ -274,7 +300,8 @@ plugins/engineering-team/           the plugin
   .claude-plugin/plugin.json        name and version
   agents/                           technical-lead, explorer, software-engineer,
                                     code-reviewer, qa-engineer
-  skills/engineering-standards/     rules, team.md, templates (single source of truth)
+  skills/engineering-standards/     rules, approvals, templates (single source of truth)
+  skills/team/, code-quality/, testing/
   skills/feature-development/
   skills/bug-investigation/
   skills/project-audit/
@@ -284,7 +311,7 @@ profiles/                           model profiles (.env) for the launcher
 scripts/install.ps1, install.sh     install / update / status / uninstall
 scripts/team.ps1, team.sh           launch the team, optionally with a profile
 evals/                              behavior evals (run before a release)
-tests/                              free tests for the hook and launchers
+tests/                              free tests for the hook, launchers and permission rules
 docs/ROADMAP.md                     what is done, in progress and next
 docs/team.md                        how the team works (start here)
 docs/architecture.md                design and trade-offs

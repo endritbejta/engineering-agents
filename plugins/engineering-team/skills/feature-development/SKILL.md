@@ -9,7 +9,7 @@ argument-hint: "<feature description>"
 Feature request: $ARGUMENTS
 
 Follow the engineering-standards skill; roles, tiers and delegation rules
-are in its team.md. Steps marked with a tier apply from that tier upwards.
+are in the team skill. Steps marked with a tier apply from that tier upwards.
 
 ## 1. Understand
 
@@ -27,7 +27,7 @@ are in its team.md. Steps marked with a tier apply from that tier upwards.
 - **Large:** a run file (recovery.md) with tasks partitioned by file
   ownership, and an ADR for significant decisions. Keep it up to date.
 
-In every case list the behavior that must not change (testing.md).
+In every case list the behavior that must not change (testing skill).
 Proceed without waiting unless the plan contains an action that needs
 approval or a major decision the user has not agreed to.
 
@@ -35,9 +35,9 @@ approval or a major decision the user has not agreed to.
 
 - Save a checkpoint first where recovery.md calls for one.
 - Do Small work yourself or with one `software-engineer`.
-- **Medium/Large:** brief `software-engineer` agents per team.md; parallel
+- **Medium/Large:** brief `software-engineer` agents per the team skill; parallel
   engineers get disjoint files or worktree isolation. Each brief says who
-  writes the acceptance tests (the engineer by default, see team.md).
+  writes the acceptance tests (the engineer by default, see the team skill).
 
 ## 4. Verify
 
@@ -55,5 +55,5 @@ it). Fix blocking findings, re-verify, and re-review only the fixes.
 
 ## 6. Report
 
-Check the definition of done, then report with the completion-report
-template, scaled to the tier.
+Check the definition of done, then report with the completion
+report in the team skill, scaled to the tier.

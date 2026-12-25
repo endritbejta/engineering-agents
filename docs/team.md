@@ -1,8 +1,8 @@
 # How the team works
 
 A one-page overview. The authoritative rules are in the
-`engineering-standards` skill (`plugins/engineering-team/skills/engineering-standards/`),
-mainly `team.md`; this page summarises them.
+`engineering-standards` and `team` skills (under `plugins/engineering-team/skills/`);
+this page summarises them.
 
 ## The team
 
@@ -54,6 +54,17 @@ working branch, unless you or the project say otherwise, and the report says
 what is committed and what is not.
 Why and how: [ADR-0006](decisions/0006-hooks-for-evidence-and-reports.md).
 
+## Questions and cost
+
+In the default permission mode Claude Code asks before edits and commands. The
+team keeps its commands plain so that fewer of them ask; what you can add, and
+auto mode, are in [permissions.md](permissions.md).
+
+The lead is not told what a task costs and does not guess. `/usage` shows the
+session's total, all agents included, at list price.
+
+`/engineering-team:project-audit` runs a quick audit; add `full` for the whole one.
+
 ## Project knowledge
 
 | Moment | What happens |
@@ -83,7 +94,7 @@ Three layers, each with one job:
 | Layer | Where | Use it to |
 |---|---|---|
 | **Agent defaults** | `model:` / `effort:` in each `agents/*.md` | Set what a role normally needs |
-| **Per-task choice** | The lead passes `model` / `effort` on the Agent call, using the routing table in `team.md` | Escalate hard tasks, de-escalate easy ones |
+| **Per-task choice** | The lead passes `model` / `effort` on the Agent call, using the routing table in the `team` skill | Escalate hard tasks, de-escalate easy ones |
 | **Profiles** | `profiles/*.env`, loaded by `scripts/team.sh` / `team.ps1` | Shift the whole team for one launch |
 
 Main session: `--model` and `--effort` override the lead's own model and
@@ -130,7 +141,8 @@ Limitations:
 ```
 plugins/engineering-team/agents/          the five agents (role only)
 plugins/engineering-team/skills/
-  engineering-standards/                  rules, team.md, templates
+  engineering-standards/                  rules, approvals, report formats, templates
+  team/ code-quality/ testing/            delegation rules, code and test rules
   feature-development/ bug-investigation/ project-audit/   procedures
   plan/ status/ checkpoint/               saved plans and snapshots
   onboard/                                proposes the project's CLAUDE.md

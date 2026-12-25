@@ -4,6 +4,23 @@ All notable changes to the `engineering-team` plugin. Versions follow
 [semantic versioning](https://semver.org/) and match `version` in
 `plugins/engineering-team/.claude-plugin/plugin.json`.
 
+## 0.6.0 - 2026-12-24
+
+Fewer interruptions and lower audit cost, from two tests on a real project.
+
+- Fewer permission questions: the rule files a normal task needs are now skills
+  (`team`, `code-quality`, `testing`), which load without asking, and agents keep
+  their commands plain.
+- New [docs/permissions.md](docs/permissions.md): optional allow rules you copy
+  yourself, what they do not protect against, and auto mode. The plugin still
+  changes no settings.
+- Fixed: the evidence log cut commands at 600 characters, which hid test runs.
+  It now logs a file written from a heredoc as its line count, and shortens only
+  commands over 4000 characters, keeping both ends.
+- Changed: **`/engineering-team:project-audit` now runs a quick audit** (serious
+  problems only). Add `full` for the audit you had before.
+- The team no longer states what a task cost; `/usage` shows it.
+
 ## 0.5.1 - 2026-12-24
 
 Fixes what the first test on a real project found.

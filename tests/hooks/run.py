@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory() as tmp:
     log.parent.mkdir(parents=True)
 
     def read(path):
-        return path.read_text(encoding="utf-8") if path.exists() else ""
+        return path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
 
     def context(r):
         """The text the hook puts in front of the model, if any."""
@@ -85,8 +85,42 @@ with tempfile.TemporaryDirectory() as tmp:
     odd = 'echo "a b" && printf \'x\\ty\' 100%\nls "ü" C:\\dir\tend'
     r, l = tool(odd)
     check("odd characters are logged as one JSON-escaped line", l.count("\n") == 1 and l.rstrip("\n").split("\t", 4)[4] == json.dumps(odd, ensure_ascii=False)[1:-1], (r, l))
-    r, l = tool("echo " + "x" * 700 + "; npm test")
-    check("a cut command is marked", l.rstrip().endswith("...[cut]"), l[-40:])
+    body = "\n".join(f"test('case {i}', () => ok('{'y' * 40}'));" for i in range(60))
+    for name, text, seen, hidden in [
+            ("after a heredoc", f"cat >> a.test.js <<'EOF'\n{body}\nEOF\nnpm test", "npm test", "case 30"),
+            ("after two heredocs", f"cat > a <<A\n{body}\nA\ncat > b <<-\"B\"\n{body}\n\tB\nnpm test", "npm test", "case 30"),
+            ("between heredocs", f"cat > a <<'E'\n{body}\nE\npytest -q\ncat > b <<\\E\n{body}\nE", "\\npytest -q\\n", "case 30"),
+            ("at the end of a very long line", "echo " + "x" * 9000 + " && npm test", "&& npm test", "x" * 3000),
+            ("at the start of a very long line", "npm test && echo " + "x" * 9000, "\tnpm test && ", "x" * 3000)]:
+        r, l = tool(text)
+        check(f"a test run stays visible {name}", seen in l and hidden not in l and len(l) < 4500 and l.count("\n") == 1, (len(l), l[:200], l[-200:]))
+    r, l = tool(f"cat > a <<'EOF'\n{body}\nEOF\nnpm test")
+    check("a shortened heredoc says how long it was", l.rstrip("\n").endswith(r"cat > a <<'EOF'\n[60 lines not shown]\nEOF\nnpm test"), l)
+    r, l = tool("bash <<'EOF'\ncd web\nnpm test\nEOF")
+    check("a heredoc that a shell runs is kept", r"\ncd web\nnpm test\n" in l, l)
+    for c in ["echo $((1<<n))\nnpm test", "grep -c '<<EOF' x\nnpm test", "cat <<< word\nnpm test\nword", "printf 'a\\nEOF'; cat <<EOF\nnpm test"]:
+        r, l = tool(c)
+        check(f"not taken for a heredoc: {c[:30]!r}", "npm test" in l and "not shown" not in l, l)
+    ran = "git push --force"
+    for label, text in [
+            ("<< in quotes", f"grep -c '<<EOF' d.sh\n{ran}\ncat > n <<EOF\nx\nEOF"),
+            ("<< in a comment", f"# write <<EOF\n{ran}\ncat > n <<EOF\nx\nEOF"),
+            ("<< in a string over lines", f"echo 'a\ncat <<EOF\n'\n{ran}\necho 'b\nEOF\n'"),
+            ("a command inside the body", f"cat > n <<EOF\n$({ran})\nEOF"),
+            ("backticks inside the body", f"cat > n <<EOF\n`{ran}`\nEOF"),
+            ("a dashed delimiter", f"cat <<END-1\nx\nEND-1\n{ran}\necho\nEND"),
+            ("piped to a shell", f"(cat <<'EOF' | sh)\n{ran}\nEOF"),
+            ("piped on the next line", f"cat <<'EOF' |\n{ran}\nEOF\nsh"),
+            ("sourced", f"source /dev/stdin <<EOF\n{ran}\nEOF"),
+            ("sudo shell", f"sudo -s <<EOF\n{ran}\nEOF"),
+            ("tab before bash", f"\tbash <<EOF\n{ran}\nEOF"),
+            ("continued line", f"bash -s \\\n<<EOF\n{ran}\nEOF")]:
+        r, l = tool(text)
+        check(f"a command that ran stays in the log: {label}", ran in l, l)
+    r, l = tool("echo " + "é" * 5000 + " && npm test")
+    check("a shortened line is still valid text", "\ufffd" not in l and "npm test" in l, l[:80])
+    r, l = tool("cat > .env <<EOF\nAPI_TOKEN=hunter2hunter2\nEOF\nexport API_TOKEN=hunter2hunter2 && npm test")
+    check("secrets stay hidden around heredocs", "hunter2" not in l and "npm test" in l, l)
     r, l = tool("npm test", agent=None)
     check("sessions without the team are ignored", r == (0, "", "") and l == "", (r, l))
     r, l = tool("npm test", agent="other:agent")

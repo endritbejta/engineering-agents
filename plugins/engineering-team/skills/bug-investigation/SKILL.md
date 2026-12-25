@@ -9,7 +9,7 @@ argument-hint: "<bug description, error or failing test>"
 Reported problem: $ARGUMENTS
 
 Follow the engineering-standards skill; roles and delegation rules are in
-its team.md.
+the team skill.
 
 ## 1. Gather facts
 
@@ -17,7 +17,7 @@ Collect the exact symptom: error messages, stack traces, logs, failing test
 output, steps to reproduce, environment, and when it started. Check recent
 changes to the affected area (`git log`, related commits).
 
-Classify the tier (team.md) once the scope is clear; it decides the
+Classify the tier (team skill) once the scope is clear; it decides the
 review in step 5.
 
 ## 2. Reproduce
@@ -52,5 +52,5 @@ when the fix is Medium or larger, or security-relevant.
 
 ## 6. Report
 
-Use the completion-report template. Include the root cause, why it was
+Use the completion report in the team skill. Include the root cause, why it was
 possible, the evidence the fix works, and other places with the same flaw.

@@ -2,7 +2,7 @@
 
 Apply on every change. Changes touching authentication, authorization,
 cryptography, payments, personal data, or new internet-facing surface get a
-security-focused review (`code-reviewer` with a security brief, see team.md).
+security-focused review (`code-reviewer` with a security brief, see the `team` skill).
 
 ## Input and output
 
@@ -42,7 +42,7 @@ security-focused review (`code-reviewer` with a security brief, see team.md).
 - Least privilege for service accounts, tokens and IAM roles.
 - Secure defaults: TLS, restrictive CORS, security headers, no debug modes in production.
 - Changes to production infrastructure require explicit approval (see
-  autonomy-and-approvals.md).
+  the autonomy rules in the standards).
 
 ## Agent-specific rules
 

@@ -8,11 +8,13 @@ How to change the engineering team and add to it. Read
 | You want to change | Edit |
 |---|---|
 | A rule every agent follows | `plugins/engineering-team/skills/engineering-standards/*.md` |
-| A shared template | `.../engineering-standards/templates/` |
+| A rule about writing, reviewing or testing code | `skills/code-quality/SKILL.md`, `skills/testing/SKILL.md` |
+| A shared template | `.../engineering-standards/templates/`; the report formats are in that skill and `team` |
 | A repeatable procedure | a workflow skill in `plugins/engineering-team/skills/<name>/SKILL.md` |
 | A role's behavior | `plugins/engineering-team/agents/<role>.md` |
 | Installation or launch | `scripts/*.ps1` **and** `scripts/*.sh` (keep them equivalent) |
-| Delegation, tiers, model routing | `.../engineering-standards/team.md` |
+| Delegation, tiers, model routing | `.../skills/team/SKILL.md` |
+| The optional permission rules | `docs/permissions.md`, with cases in `tests/permissions/run.py` |
 | Checkpoints | `plugins/engineering-team/skills/checkpoint/checkpoint.sh` **and** `checkpoint.ps1` (same logic), with a case in `tests/checkpoint.py` |
 | Model profiles | `profiles/*.env` |
 | The evidence log or report check | `plugins/engineering-team/hooks/team-hook.sh` **and** `team-hook.ps1` (same logic), with a case in `tests/hooks/run.py` |
@@ -57,7 +59,7 @@ task).
    - You never delegate.
 
    # Output
-   Report with the handoff-report template.
+   Report with the handoff report in the standards.
    ```
 
 2. **Model fields:** use aliases (`haiku`, `sonnet`, `opus`), not full IDs,
@@ -67,8 +69,7 @@ task).
    technical lead delegates.
 4. Do not use `permissionMode`, `hooks` or `mcpServers` in agent frontmatter:
    Claude Code ignores them for plugin agents.
-5. Register the role in `engineering-standards/team.md` (roles table and
-   routing table) and in `docs/team.md`. That is all the lead needs to start
+5. Register the role in the `team` skill (roles table and routing table) and in `docs/team.md`. That is all the lead needs to start
    using it.
 6. Put role-specific procedures in skills, not in long agent prompts.
 
@@ -92,7 +93,7 @@ instead of repeating them.
    (see [evals/README.md](evals/README.md)). No case may score lower than in the
    last release:
    ```bash
-   python3 tests/hooks/run.py sh -c && python3 tests/checkpoint.py sh && tests/launchers.sh
+   python3 tests/hooks/run.py sh -c && python3 tests/checkpoint.py sh && tests/launchers.sh && python3 tests/permissions/run.py
    ```
    ```bash
    python3 evals/run.py

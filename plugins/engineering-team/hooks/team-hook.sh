@@ -40,6 +40,66 @@ redact() {
     -e "s/(sshpass +-p *)[^ ]+/\\1[redacted]/g"
 }
 
+# One readable line. The body of a heredoc that cat or tee only writes out is
+# data, so its length is kept instead; anything else is kept as it is, so that a
+# command that ran is not hidden. A very long line keeps its start and its end.
+# Works on the JSON-escaped text, where a newline is \n.
+shorten() {
+  LC_ALL=C awk '
+    function add(x) { out = out (started++ ? "\\n" : "") x }
+    function count(text, mark,    copy) { copy = text; return gsub(mark, "", copy) }
+    BEGIN {
+      file = "[^ ;&|<>$`()\047\001#\\\\]+"
+      writer = "(cat|tee)( +-a)?( *>>? *" file "| +" file ")?"
+      opener = "(^|&& *|; *)" writer " *<<-?[ ]*(\047[A-Za-z0-9_.-]+\047|\\\\\"[A-Za-z0-9_.-]+\\\\\"|\001?[A-Za-z0-9_.-]+)( *>>? *" file ")? *$"
+    }
+    {
+      # Set escaped backslashes aside, so \\n is not read as a newline.
+      parts = split($0, part, /\\\\/)
+      text = part[1]
+      for (i = 2; i <= parts; i++) text = text "\001" part[i]
+      n = split(text, line, /\\n/)
+      out = ""; started = 0; single = 0; double = 0
+      for (i = 1; i <= n; i++) {
+        l = line[i]; add(l)
+        fold = 0
+        if (match(l, opener)) {
+          before = substr(l, 1, RSTART - 1)
+          # Inside a string or a comment it opens nothing.
+          if ((single + count(before, "\047")) % 2 == 0 && (double + count(before, "\\\\\"")) % 2 == 0 && index(before, "#") == 0) {
+            word = substr(l, RSTART); sub(/^.*<<-?[ ]*/, "", word)
+            tabs = (l ~ /<<-/)
+            sub(/ *>.*$/, "", word); sub(/ +$/, "", word)
+            quoted = (word ~ /\047|\\"|\001/)
+            gsub(/\047|\\"|\001/, "", word)
+            for (end = i + 1; end <= n; end++) {
+              candidate = line[end]; sub(/\\r$/, "", candidate)
+              if (tabs) while (sub(/^\\t/, "", candidate)) { }
+              if (candidate == word) break
+            }
+            fold = (end <= n)
+            # An unquoted delimiter lets the shell run $(...) in the body.
+            if (!quoted) for (k = i + 1; k < end && fold; k++) if (index(line[k], "$(") || index(line[k], "`")) fold = 0
+          }
+        }
+        single += count(l, "\047"); double += count(l, "\\\\\"")
+        if (fold) {
+          if (end > i + 1) add("[" (end - i - 1) " lines not shown]")
+          add(line[end])
+          i = end
+        }
+      }
+      if (length(out) > 4000) {
+        head = substr(out, 1, 1500); tail = substr(out, length(out) - 2499)
+        sub(/[\300-\377][\200-\277]*$/, "", head); sub(/^[\200-\277]+/, "", tail)   # no half characters
+        out = head " ...[cut " (length(out) - 4000) " characters]... " tail
+      }
+      parts = split(out, part, /\001/)
+      for (i = 1; i <= parts; i++) printf "%s%s", (i > 1 ? "\\\\" : ""), part[i]
+      printf "\n"
+    }'
+}
+
 # The log sits in the session's own folder, next to its transcript: Claude Code
 # gives that path to every hook, and reading there needs no permission prompt.
 log_name=engineering-team-evidence.log
@@ -64,7 +124,7 @@ announce() { # event name
   [ -n "$log" ] || return 0
   if open_log; then
     text="Evidence log of this session: $log
-It lists the shell commands team agents ran. Read it before you accept a claim that a check ran (team.md, Evidence log)."
+It lists the shell commands team agents ran. Read it before you accept a claim that a check ran (team skill, Evidence log)."
   else
     text="There is no evidence log in this session: the plugin cannot write $log. Say so in your report, and verify claims yourself."
   fi
@@ -106,10 +166,7 @@ case "$event" in
     [ "$event" = PostToolUseFailure ] && status=FAILED
     # Also covers a command that was moved to the background when it timed out.
     case "$input" in *'"run_in_background":true'* | *'"backgroundTaskId":"'*) status=started ;; esac
-    command=$(field command | redact)
-    short=$(printf '%s' "$command" | cut -c1-600)
-    [ "$short" = "$command" ] || short="$short ...[cut]"
-    record "$status" "$short"
+    record "$status" "$(field command | redact | shorten)"
     ;;
   SubagentStop)
     message=$(field last_assistant_message)
@@ -138,7 +195,7 @@ case "$event" in
     [ -n "$missing" ] || exit 0
     case "$input" in
       *'"stop_hook_active":true'*) record INCOMPLETE "report still lacks: $missing" ;;
-      *) printf '{"decision":"block","reason":"Your handoff report lacks: %s. Send the complete report using the handoff-report template from the engineering-standards skill. Report only checks you actually ran; write \\"none\\" where that is true."}\n' "$missing" ;;
+      *) printf '{"decision":"block","reason":"Your handoff report lacks: %s. Send the complete report using the handoff report in the engineering-standards skill. Report only checks you actually ran; write \\"none\\" where that is true."}\n' "$missing" ;;
     esac
     ;;
 esac

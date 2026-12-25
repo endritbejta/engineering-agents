@@ -1,3 +1,9 @@
+---
+name: code-quality
+description: Code quality rules for writing, changing and reviewing code, including how to review and report findings and when to add a dependency.
+user-invocable: false
+---
+
 # Code quality
 
 ## Writing code
@@ -34,7 +40,7 @@
 - Use the repository's logger and log levels. Log what an operator needs to
   diagnose a failure, with context, and never secrets or personal data.
 
-Testing and regression prevention: see [testing.md](testing.md).
+Testing and regression prevention: see the `testing` skill.
 
 ## Reviewing code
 
