@@ -240,6 +240,30 @@ with tempfile.TemporaryDirectory() as tmp:
     os.remove(repo / "a.q"); r = cp("restore", one, "--approved")
     check("a failure names the safety copy", r[0] == 1 and any(l.split()[0] in r[2] for l in cp("list")[1].split("\n") if "before restoring" in l), r)
 
+    fresh("clean-up")
+    def dated(label, date):
+        os.environ["GIT_COMMITTER_DATE"] = date
+        try:
+            return cp("save", label)[1]
+        finally:
+            del os.environ["GIT_COMMITTER_DATE"]
+    old = dated("last year", "2025-01-01T00:00:00Z")
+    older = dated("two years ago", "2024-01-01T00:00:00Z")
+    new = cp("save", "today")[1]
+    listed = lambda: cp("list")[1]
+    everything = listed()
+    code, out, err = cp("prune", "30")
+    check("prune names the old ones only and deletes nothing", code == 0 and old in out and older in out and new not in out and listed() == everything, (code, out, err))
+    check("prune says how to delete them", "delete " in out and out.split("delete ")[-1].split() == sorted([old, older]), out)
+    check("prune with nothing that old says so", cp("prune", "10000")[1].startswith("No checkpoints"), cp("prune", "10000"))
+    check("prune needs a number", cp("prune")[0] == 1 and cp("prune", "-1")[0] == 1 and cp("prune", "all")[0] == 1 and listed() == everything)
+    check("delete needs an id", cp("delete")[0] == 1 and listed() == everything)
+    for bad in ("nope", "../../heads/main", "*"):
+        r = cp("delete", old, bad)
+        check(f"one unknown id ({bad}) and nothing is deleted", r[0] == 1 and listed() == everything, (r, listed()))
+    code, out, err = cp("delete", old, older)
+    check("delete removes exactly the named ones", code == 0 and new in listed() and old not in listed() and older not in listed() and git("rev-parse", "--verify", "refs/heads/main"), (code, out, err, listed()))
+
     fresh("environment")
     env = dict(os.environ, GIT_DIR="../.git", GIT_INDEX_FILE="nonsense")
     p = subprocess.run([*SHELL, SCRIPT, "save"], cwd=repo / "dir", capture_output=True, env=env)

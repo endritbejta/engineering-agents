@@ -116,11 +116,13 @@ engineers' worktrees from your current commit
 | Goal | macOS / Linux | Windows (PowerShell) |
 |---|---|---|
 | Defaults | `scripts/team.sh` | `.\scripts\team.ps1` |
+| The defaults, by name | `scripts/team.sh --profile balanced` | `.\scripts\team.ps1 -ModelProfile balanced` |
 | Cheaper: Opus roles run on Sonnet | `scripts/team.sh --profile economy` | `.\scripts\team.ps1 -ModelProfile economy` |
 | Stronger: every role up one tier | `scripts/team.sh --profile max-quality` | `.\scripts\team.ps1 -ModelProfile max-quality` |
 | Override only the lead's own model/effort | `scripts/team.sh --model sonnet --effort medium` | `.\scripts\team.ps1 --model sonnet --effort medium` |
 
-Write your own profile as a `.env` file; see [profiles/README.md](profiles/README.md).
+Write your own profile as a `.env` file, starting from
+[profiles/custom.env.example](profiles/custom.env.example); see [profiles/README.md](profiles/README.md).
 Inside a session, `/model` and `/effort` change the lead's model and effort.
 Details and limitations: [docs/team.md](docs/team.md#models-and-effort).
 

@@ -1,7 +1,7 @@
 ---
 name: checkpoint
-description: Save, compare and restore snapshots of the working files, including uncommitted and new files. Use before a risky step, to see which files changed since a point and whether they were in scope, or to go back after a failed attempt.
-argument-hint: "save [label] | list | changed <id> [paths] | restore <id>"
+description: Save, compare, restore and clean up snapshots of the working files, including uncommitted and new files. Use before a risky step, to see which files changed since a point and whether they were in scope, or to go back after a failed attempt.
+argument-hint: "save [label] | list | changed <id> [paths] | restore <id> | prune <days> | delete <id>"
 ---
 
 # Checkpoint
@@ -20,6 +20,11 @@ Run the script in this skill's folder from anywhere in the repository:
 | `changed <id> [path...]` | Lists files that differ from a snapshot or commit, leaving out the given paths |
 | `restore <id>` | Shows what going back would undo, and changes nothing |
 | `restore <id> --approved` | Goes back, after saving the current state so it can be undone |
+| `prune <days>` | Shows the snapshots older than that, and deletes nothing |
+| `delete <id>...` | Deletes exactly these snapshots, or none if one does not exist |
+
+Delete only when the user asked to remove checkpoints: show the list first
+(`prune` or `list`) and delete what they said yes to. Never as part of other work.
 
 **Before restoring:**
 
