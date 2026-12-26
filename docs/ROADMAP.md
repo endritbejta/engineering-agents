@@ -112,7 +112,7 @@ of the plugin, only the checkpoint skill changed. Free tests passed. All evals
 while building cost about $56 at list price. One independent review found that
 several new eval checks could pass wrongly (a script only read, hidden tests
 passing on untouched code) and that `delete` accepted `<id>^0`; all fixed, and
-the saved results re-scored.
+the saved results re-scored. CI passed on Linux, macOS and Windows.
 
 ### 0.6.0 record
 
