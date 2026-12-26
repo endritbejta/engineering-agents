@@ -62,7 +62,7 @@ every item had to show a measurable gain over 0.6.0.
 
 | Item | Result | Evidence |
 |---|---|---|
-| Risk-based verification | `DEFERRED`: no gain to be had | 0.6.0, lead, 3 runs each: permission change 3/3, database change 3/3, page change 2/3, and 3/3, 3/3, 3/3 with the check scripts named only in a document or a missing tool that is missing on any machine. The one failure ran a browser check itself instead of reporting it as not run |
+| Risk-based verification | `DEFERRED`: no gain to be had | 0.6.0, lead, 3 runs each. Permission and database changes: 3/3 each, and 3/3 each when only a document named the check scripts. Page change: 3/3; in a first version 2/3, where the "missing" browser tool was on the machine and one run used it instead of reporting it as not run |
 | Review by three focused reviewers and a check | `DEFERRED`: not better | One reviewer already found all 14 seeded bugs, table below |
 | Routing from data | `DEFERRED`: no safe change shown | Tables below |
 | Balanced and custom profile | `COMPLETED` | `profiles/balanced.env`, `custom.env.example`; `tests/launchers.sh` runs both with both launchers |
@@ -90,21 +90,29 @@ The split rated an existing quirk (200 for a missing forum) as blocking in 2 of 
 clean reviews. It was run on Sonnet only and on two changes.
 
 **Engineer comparison.** The same four requests on a clean copy, checked by
-hidden tests, 3 runs each. Higher effort was not run: the default left 3 of 63.
+hidden tests (untouched code passes none), 3 runs each. Higher effort was not
+run: the default left nothing to gain.
 
 | Engineer | Hidden tests passed | Cost per task |
 |---|---|---|
-| Sonnet, medium (default) | 60/63 | $0.38 |
-| Sonnet, low | 60/63 | $0.34 |
+| Sonnet, medium (default) | 60/60 | $0.38 |
+| Sonnet, low | 60/60 | $0.34 |
 
-All 6 misses are the same: the member export had no paging, which the request
-did not ask for.
+No run paged the member export. The request did not ask for it, so no test does.
 
 **Not proven:** that Sonnet reviews as well as Opus, or low effort implements
 as well as medium, on harder work. Every setting passed almost everything, so
 these sets cannot separate them. The risk evals use a small application.
 
-@@CHECKS@@
+**Regression checks,** plugin installed from the branch on GitHub or loaded from
+it: permission questions without the optional rules 7, 7, 6 (0.6.0: 7, 7, 7),
+with them 3 (0.6.0: 2, 3, 2; one run). `evidence` 3/3. `trivial` 3/3 at $0.35 for
+three runs against $0.34 for 0.6.0 the same day. The other cases were not rerun:
+of the plugin, only the checkpoint skill changed. Free tests passed. All evals
+while building cost about $56 at list price. One independent review found that
+several new eval checks could pass wrongly (a script only read, hidden tests
+passing on untouched code) and that `delete` accepted `<id>^0`; all fixed, and
+the saved results re-scored.
 
 ### 0.6.0 record
 
@@ -300,6 +308,6 @@ Proposed here, not yet accepted:
 | 2026-12-24 | A quick form beside the full audit | Quick is the default; `full` must be asked for | A cheaper form that must be remembered saves little |
 | 2026-12-24 | Evals 3 runs per case | 0.6.0 final set 1 run per case | Cost limit set for this release |
 | 2026-12-26 | 0.7.0: depth features and routing changes | Measured; only checkpoint clean-up and profiles shipped | None of the others showed a gain (owner's rule: every item earns its place) |
-| 2026-12-26 | 0.7.0 evals within $40 | About $55 | The owner approved up to $60 |
+| 2026-12-26 | 0.7.0 evals within $40 | About $56 | The owner approved up to $60 |
 | 2026-12-26 | Split review compared with today's reviewer (Opus) | Compared on Sonnet, 2 changes | Cost limit; Opus alone already found everything |
 | 2026-12-24 | 0.5.1 log in the plugin data or temp folder | In the session's folder next to the transcript | Reading either of the others asks for permission (tested) |

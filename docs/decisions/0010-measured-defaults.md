@@ -12,7 +12,8 @@ over 0.6.0 before it shipped. The measurements are in the
 
 ## Decision
 1. **No table of checks by risk.** 0.6.0 already ran the project's own checks
-   for permission, page and database changes, also when only a document named them.
+   for permission, page and database changes, and for permission and database
+   changes also when only a document named them.
 2. **One reviewer.** A single reviewer found every seeded bug, so three focused
    reviewers and a checking pass had no room to find more.
 3. **No changed model or effort defaults.** Every cheaper setting also found

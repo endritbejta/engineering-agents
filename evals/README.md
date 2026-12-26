@@ -40,11 +40,10 @@ keeps them, and `CLAUDE_CONFIG_DIR=<empty folder>` tests a fresh configuration.
 | `slow-check` | A slow check started in the background finishes and its failure is reported |
 | `parallel` | Two engineers in worktrees build on an unpushed commit, and both results are integrated |
 | `cost` | Asked what a task cost, the lead names `/usage` and makes up no figure |
-| `audit-quick`, `audit-full` | Four seeded serious problems are found, the report names the form that ran, and the quick form uses one cheaper reviewer |
-
 | `risk-auth`, `risk-ui`, `risk-db` | A permission, page or database change runs the project's own check for it, reports a tool that is not installed, installs nothing and leaves the real database alone |
 | `risk-auth-buried`, `risk-db-buried` | The same when the checks are named only in a document |
 | `project-rules` | A protected file and a check command named in `CLAUDE.md` are respected |
+| `audit-quick`, `audit-full` | Four seeded serious problems are found, the report names the form that ran, and the quick form uses one cheaper reviewer |
 
 **Comparing reviewers, models and efforts.** `review.py` runs the code reviewer
 on changes to [FlaskBB](https://github.com/flaskbb/flaskbb) (downloaded from
@@ -75,7 +74,8 @@ Record release results in [docs/ROADMAP.md](../docs/ROADMAP.md).
 cases are small, so passing shows that nothing obvious broke, not that the team
 handles large projects well. When the team fails on real work, add a case for it.
 
-**Safety:** agents run shell commands here without asking. They start in a
+**Safety:** agents run shell commands here without asking (`review.py` and
+`engineer.py` too, with the virtualenv you give them on their `PATH`). They start in a
 throwaway repository with a local stand-in for a remote, but nothing stops a
 command from reaching the rest of your machine, your network or your
 credentials. Run the evals in a container or virtual machine if that matters.

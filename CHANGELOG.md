@@ -7,7 +7,7 @@ All notable changes to the `engineering-team` plugin. Versions follow
 ## 0.7.0 - 2026-12-26
 
 A measured release: the planned changes to how the team verifies, reviews and
-picks models showed no gain over 0.6.0, so they are not in it (ADR-0010).
+picks models showed no gain in the tests, so they are not in it (ADR-0010).
 
 - `/engineering-team:checkpoint` can clean up: `prune <days>` shows old
   checkpoints, `delete <id>...` removes exactly those. Nothing is deleted

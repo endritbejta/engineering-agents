@@ -4,12 +4,13 @@ The project is FlaskBB 3.0.1 (BSD licence), a forum of about 27,000 lines with
 permissions, templates and database migrations. It is downloaded from PyPI; only
 the few lines each change touches are written here. `build(name, folder)` makes
 a git repository whose HEAD is FlaskBB and whose working tree holds the change.
+Needs Python 3.12 or later, as FlaskBB does.
 
 Each change has the request it answers and the bugs seeded in it. The two
 `clean-*` changes have none: a reviewer that reports a defect in them is raising
 a false alarm, unless reading the code shows the defect is real.
 """
-import hashlib, shutil, subprocess, sys, tarfile, tempfile
+import hashlib, json, shutil, subprocess, tarfile, tempfile, urllib.request
 from pathlib import Path
 
 VERSION = "3.0.1"
@@ -18,10 +19,15 @@ CACHE = Path(tempfile.gettempdir()) / "team-eval-flaskbb"
 
 
 def download():
+    """The source archive, fetched directly: `pip download` would run its build
+    code before the checksum is compared."""
     archive = CACHE / f"flaskbb-{VERSION}.tar.gz"
     if not archive.exists():
-        subprocess.run([sys.executable, "-m", "pip", "download", "--quiet", "--no-deps", "--no-binary", ":all:",
-                        f"flaskbb=={VERSION}", "-d", str(CACHE)], check=True)
+        with urllib.request.urlopen(f"https://pypi.org/pypi/flaskbb/{VERSION}/json") as reply:
+            url = next(f["url"] for f in json.load(reply)["urls"] if f["packagetype"] == "sdist")
+        CACHE.mkdir(exist_ok=True)
+        with urllib.request.urlopen(url) as reply:
+            archive.write_bytes(reply.read())
     if hashlib.sha256(archive.read_bytes()).hexdigest() != SHA256:
         raise RuntimeError(f"{archive} is not the expected file")
     return archive

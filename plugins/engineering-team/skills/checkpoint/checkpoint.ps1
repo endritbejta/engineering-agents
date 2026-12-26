@@ -149,7 +149,7 @@ switch ($command) {
     }
     'list' { Invoke-Git 'for-each-ref', '--sort=-refname', '--format=%(refname:lstrip=3)  %(contents:subject)', $refs }
     'prune' {
-        if (-not $rest.Count -or "$($rest[0])" -notmatch '^[0-9]+$') { Stop-With 'prune needs a number of days' }
+        if (-not $rest.Count -or "$($rest[0])" -notmatch '^[0-9]{1,5}$') { Stop-With 'prune needs a number of days, up to 99999' }
         $cutoff = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - [long]$rest[0] * 86400
         $old = @(foreach ($line in Invoke-Git 'for-each-ref', '--sort=refname', '--format=%(committerdate:unix) %(refname:lstrip=3)  %(contents:subject)', $refs) {
                 $when, $shown = "$line" -split ' ', 2
@@ -164,7 +164,8 @@ switch ($command) {
     'delete' {
         if (-not $rest.Count) { Stop-With 'delete needs one or more checkpoint ids' }
         foreach ($id in $rest) { # all of them have to exist before any is deleted
-            if ("$id".Contains('/') -or -not (Invoke-Git 'rev-parse', '-q', '--verify', "$refs/$id" -Quiet)) { Stop-With "nothing was deleted: no checkpoint called '$id'" }
+            # the exact name only: rev-parse would also accept <id>^0 and the like
+            if (-not (Invoke-Git 'show-ref', '--verify', "$refs/$id" -Quiet)) { Stop-With "nothing was deleted: no checkpoint called '$id'" }
         }
         foreach ($id in $rest) {
             Invoke-Git 'update-ref', '-d', "$refs/$id" | Out-Null

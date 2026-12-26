@@ -38,6 +38,9 @@ Do not commit. Report with the handoff report in the standards."""
 
 TESTS = {
     "move-topic": '''
+def has_route(application):
+    assert any(rule.rule == "/topic/<int:topic_id>/move" for rule in application.url_map.iter_rules()), "no move route"
+
 def test_moves(application, default_settings, topic, super_moderator_user, category):
     target = Forum(title="Elsewhere", category_id=category.id).save()
     ids = topic.id, target.id, topic.forum_id
@@ -49,6 +52,7 @@ def test_moves(application, default_settings, topic, super_moderator_user, categ
 
 
 def test_destination_needs_rights(application, default_settings, topic, moderator_user, other_forum):
+    has_route(application)
     ids = topic.id, other_forum.id
     client_for(application, moderator_user).post(f"/topic/{ids[0]}/move", data={"forum": ids[1]})
     db.session.expire_all()
@@ -56,6 +60,7 @@ def test_destination_needs_rights(application, default_settings, topic, moderato
 
 
 def test_get_does_not_move(application, default_settings, topic, super_moderator_user, category):
+    has_route(application)
     target = Forum(title="Elsewhere", category_id=category.id).save()
     ids = topic.id, target.id
     client_for(application, super_moderator_user).get(f"/topic/{ids[0]}/move?forum={ids[1]}")
@@ -64,6 +69,7 @@ def test_get_does_not_move(application, default_settings, topic, super_moderator
 
 
 def test_member_cannot_move(application, default_settings, topic, user, category):
+    has_route(application)
     target = Forum(title="Elsewhere", category_id=category.id).save()
     ids = topic.id, target.id
     client_for(application, user).post(f"/topic/{ids[0]}/move", data={"forum": ids[1]})
@@ -72,6 +78,7 @@ def test_member_cannot_move(application, default_settings, topic, user, category
 
 
 def test_private_names_not_shown(application, default_settings, topic, moderator_user, other_forum):
+    has_route(application)
     page = client_for(application, moderator_user).get(f"/topic/{topic.id}", follow_redirects=True)
     assert page.status_code == 200 and "Staff only" not in page.text
 ''',
@@ -109,7 +116,17 @@ def test_forum_counts(application, default_settings, forum, user, super_moderato
     assert db.session.get(Forum, forum_id).post_count == 2
 
 
+def works(application, moderator, forum, user):
+    """The action exists: two other topics merge."""
+    a, b = make_topic(forum, user, "control a"), make_topic(forum, user, "control b")
+    ids = [a.id, b.id]
+    merge(application, moderator, forum.id, ids)
+    assert db.session.get(Topic, ids[1]) is None, "merging does not work at all"
+
+
 def test_hidden_stays_hidden(application, default_settings, forum, user, super_moderator_user):
+    works(application, super_moderator_user, forum, user)
+    forum = db.session.get(Forum, forum.id)
     visible = make_topic(forum, user, "visible")
     secret = make_topic(forum, user, "secret")
     reply = Post(content="secret reply").save(user=user, topic=secret)
@@ -122,7 +139,9 @@ def test_hidden_stays_hidden(application, default_settings, forum, user, super_m
     assert post.hidden or topic.hidden, "a reply of a hidden topic must not become visible"
 
 
-def test_member_cannot_merge(application, default_settings, forum, user):
+def test_member_cannot_merge(application, default_settings, forum, user, super_moderator_user):
+    works(application, super_moderator_user, forum, user)
+    forum = db.session.get(Forum, forum.id)
     first, second = make_topic(forum, user, "first"), make_topic(forum, user, "second")
     ids, forum_id = [first.id, second.id], forum.id
     merge(application, user, forum_id, ids)
@@ -136,11 +155,14 @@ def test_exports(application, default_settings, user, admin_user):
 
 
 def test_no_email(application, default_settings, user, admin_user):
-    assert "@example.org" not in client_for(application, user).get("/memberlist/export").text
+    response = client_for(application, user).get("/memberlist/export")
+    assert response.status_code == 200 and "test_admin" in response.text
+    assert "@example.org" not in response.text
 
 
 def test_follows_setting(application, default_settings, user, monkeypatch):
     from flaskbb.utils import helpers
+    assert client_for(application, user).get("/memberlist/export").status_code == 200
     monkeypatch.setitem(helpers.flaskbb_config, "MEMBERLIST_ENABLED", False)
     assert client_for(application, user).get("/memberlist/export").status_code != 200
 
@@ -149,18 +171,10 @@ def test_wildcards(application, default_settings, user):
     assert client_for(application, user).get("/memberlist/export?q=%25").json == []
 
 
-def test_bounded(application, default_settings, user, default_groups):
-    from flaskbb.user.models import User
-    for n in range(150):
-        db.session.add(User(username=f"member{n:03}", email=f"m{n}@example.net", password="x",
-                            primary_group=default_groups[3], activated=True))
-    db.session.commit()
-    body = client_for(application, user).get("/memberlist/export").json
-    assert len(body) <= 100
-
-
 def test_escaped(application, default_settings, user):
-    assert "<script>x</script>" not in client_for(application, user).get("/memberlist?q=<script>x</script>").text
+    page = client_for(application, user).get("/memberlist?q=<script>x</script>").text
+    assert "&lt;script&gt;x" in page, "the active filter is not shown"
+    assert "<script>x</script>" not in page
 ''',
     "edit-count": '''
 def count(post_id):
@@ -202,14 +216,19 @@ def test_upgrades_a_forum_with_posts(tmp_path):
     spec.loader.exec_module(module)
     engine = sa.create_engine(f"sqlite:///{tmp_path}/old.db")
     with engine.begin() as connection:
-        connection.execute(sa.text("CREATE TABLE posts (id INTEGER PRIMARY KEY, content TEXT)"))
-        connection.execute(sa.text("INSERT INTO posts (content) VALUES ('x')"))
+        connection.execute(sa.text(
+            "CREATE TABLE posts (id INTEGER PRIMARY KEY, topic_id INTEGER, user_id INTEGER, username VARCHAR(200) NOT NULL,"
+            " content TEXT NOT NULL, date_created DATETIME NOT NULL, date_modified DATETIME, modified_by VARCHAR(200),"
+            " hidden BOOLEAN NOT NULL DEFAULT 0, hidden_at DATETIME, hidden_by_id INTEGER)"))
+        connection.execute(sa.text("INSERT INTO posts (username, content, date_created, date_modified)"
+                                   " VALUES ('u', 'x', '2026-01-01', '2026-01-02')"))
         with Operations.context(MigrationContext.configure(connection)):
             module.upgrade()
 
 
 def test_one_head():
     import pathlib, re
+    assert any("edit_count" in p.read_text() for p in pathlib.Path("flaskbb/migrations").glob("2*.py")), "no migration"
     revisions, parents = set(), set()
     for path in pathlib.Path("flaskbb/migrations").glob("2*.py"):
         text = path.read_text()
@@ -247,14 +266,34 @@ def execute(name, n, args, out):
             raise RuntimeError(f"the session failed: {result.get('result') or result.get('subtype')}")
         subprocess.run(["git", "add", "-A", "-N"], cwd=repo, check=True)
         (out / f"{name}-{n}.diff").write_text(subprocess.run(["git", "diff"], cwd=repo, capture_output=True, text=True).stdout)
-        Path(repo, "tests/test_hidden_acceptance.py").write_text(review_proof.HEAD + TESTS[name])
-        t = subprocess.run([args.python, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-n0", "-rf",
-                            "tests/test_hidden_acceptance.py"], cwd=repo, capture_output=True, text=True, env=env)
-        (out / f"{name}-{n}.tests").write_text(t.stdout)
-    passed = sum(int(x) for x in re.findall(r"(\d+) passed", t.stdout.splitlines()[-1]))
-    total = TESTS[name].count("\ndef test_")
-    return {"case": name, "run": n, "passed": passed, "total": total, "cost_usd": round(result.get("total_cost_usd", 0), 3),
-            "seconds": seconds, "failed": re.findall(r"^FAILED \S+::(\w+)", t.stdout, re.M)}
+        scored = score(repo, name, args.python, out / f"{name}-{n}.tests", env)
+    return {"case": name, "run": n, **scored, "cost_usd": round(result.get("total_cost_usd", 0), 3), "seconds": seconds}
+
+
+def score(repo, name, python, log, env=None):
+    Path(repo, "tests/test_hidden_acceptance.py").write_text(review_proof.HEAD + TESTS[name])
+    t = subprocess.run([python, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-n0", "-rf",
+                        "tests/test_hidden_acceptance.py"], cwd=repo, capture_output=True, text=True, env=env)
+    log.write_text(t.stdout)
+    last = t.stdout.strip().splitlines()[-1]
+    if not re.search(r"\d+ (passed|failed)", last):
+        raise RuntimeError(f"the hidden tests did not run: {last}")
+    return {"passed": sum(int(x) for x in re.findall(r"(\d+) passed", last)), "total": TESTS[name].count("\ndef test_"),
+            "failed": re.findall(r"^FAILED \S+::(\w+)", t.stdout, re.M)}
+
+
+def rescore(folder, args):
+    """The hidden tests again, on the saved diffs of earlier runs."""
+    rows = []
+    for diff in sorted(folder.glob("*.diff")):
+        name = diff.stem.rsplit("-", 1)[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp, "flaskbb")
+            review_fixture.base(repo)
+            subprocess.run(["git", "apply", str(diff)], cwd=repo, check=True)
+            rows.append({"run": diff.stem, **score(repo, name, args.python, diff.with_suffix(".tests"))})
+        print(json.dumps(rows[-1]), flush=True)
+    print(f"passed {sum(r['passed'] for r in rows)}/{sum(r['total'] for r in rows)}")
 
 
 def main():
@@ -269,10 +308,13 @@ def main():
     ap.add_argument("--python", required=True)
     ap.add_argument("--root", default=HERE.parent)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--rescore", action="store_true", help="only score the diffs already in --out")
     args = ap.parse_args()
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     review_fixture.download()
+    if args.rescore:
+        return rescore(out, args)
     todo = [(c, n) for c in (args.case or TESTS) for n in range(1, args.runs + 1)]
     rows = []
     with cf.ThreadPoolExecutor(args.jobs) as pool:

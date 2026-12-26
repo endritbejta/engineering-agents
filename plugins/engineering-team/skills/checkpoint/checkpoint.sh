@@ -112,8 +112,10 @@ case "$command" in
     git for-each-ref --sort=-refname --format='%(refname:lstrip=3)  %(contents:subject)' "$refs"
     ;;
   prune)
-    case "${1:-}" in '' | *[!0-9]*) die "prune needs a number of days" ;; esac
-    cutoff=$(($(date +%s) - $1 * 86400))
+    days=${1:-}
+    case "$days" in '' | *[!0-9]* | ??????*) die "prune needs a number of days, up to 99999" ;; esac
+    while [ "${days#0}" != "$days" ] && [ -n "${days#0}" ]; do days=${days#0}; done # 08 is not octal
+    cutoff=$(($(date +%s) - days * 86400))
     old=$(git for-each-ref --sort=refname --format='%(committerdate:unix) %(refname:lstrip=3)  %(contents:subject)' "$refs" |
       while read -r when rest; do [ "$when" -gt "$cutoff" ] || printf '%s\n' "$rest"; done)
     [ -n "$old" ] || { echo "No checkpoints older than $1 days."; exit 0; }
@@ -123,8 +125,8 @@ case "$command" in
   delete)
     [ $# -ge 1 ] || die "delete needs one or more checkpoint ids"
     for id in "$@"; do # all of them have to exist before any is deleted
-      case "$id" in */*) die "nothing was deleted: no checkpoint called '$id'" ;; esac
-      git rev-parse -q --verify "$refs/$id" >/dev/null || die "nothing was deleted: no checkpoint called '$id'"
+      # the exact name only: rev-parse would also accept <id>^0 and the like
+      git show-ref --verify --quiet "$refs/$id" || die "nothing was deleted: no checkpoint called '$id'"
     done
     for id in "$@"; do
       git update-ref -d "$refs/$id" || die "could not delete $id"

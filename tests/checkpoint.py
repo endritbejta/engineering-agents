@@ -257,8 +257,10 @@ with tempfile.TemporaryDirectory() as tmp:
     check("prune says how to delete them", "delete " in out and out.split("delete ")[-1].split() == sorted([old, older]), out)
     check("prune with nothing that old says so", cp("prune", "10000")[1].startswith("No checkpoints"), cp("prune", "10000"))
     check("prune needs a number", cp("prune")[0] == 1 and cp("prune", "-1")[0] == 1 and cp("prune", "all")[0] == 1 and listed() == everything)
+    check("prune reads a leading zero as decimal", old in cp("prune", "08")[1] and new not in cp("prune", "08")[1], cp("prune", "08"))
+    check("prune refuses a huge number", cp("prune", "200000000000000")[0] == 1 and listed() == everything, cp("prune", "200000000000000"))
     check("delete needs an id", cp("delete")[0] == 1 and listed() == everything)
-    for bad in ("nope", "../../heads/main", "*"):
+    for bad in ("nope", "../../heads/main", "*", new + "^0", new + "~0"):
         r = cp("delete", old, bad)
         check(f"one unknown id ({bad}) and nothing is deleted", r[0] == 1 and listed() == everything, (r, listed()))
     code, out, err = cp("delete", old, older)
