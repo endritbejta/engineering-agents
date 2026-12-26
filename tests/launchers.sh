@@ -13,7 +13,7 @@ if [[ " $* " == *" /cost "* ]]; then
   exit 0
 fi
 args="$*"
-echo "args=${args//$TEAM_SETTINGS/TEAM} opus=${ANTHROPIC_DEFAULT_OPUS_MODEL:-} sonnet=${ANTHROPIC_DEFAULT_SONNET_MODEL:-} haiku=${ANTHROPIC_DEFAULT_HAIKU_MODEL:-}"
+echo "args=${args//$TEAM_SETTINGS/TEAM} opus=${ANTHROPIC_DEFAULT_OPUS_MODEL:-} sonnet=${ANTHROPIC_DEFAULT_SONNET_MODEL:-} haiku=${ANTHROPIC_DEFAULT_HAIKU_MODEL:-}${CLAUDE_CODE_SUBAGENT_EFFORT:+ effort=$CLAUDE_CODE_SUBAGENT_EFFORT}"
 STUB
 chmod +x "$stub/claude"
 export PATH="$stub:$PATH" TEAM_SETTINGS="$PWD/scripts/team-settings.json"
@@ -34,6 +34,8 @@ check() { # name, wanted, profile or "", other arguments
 check "defaults"         "args=$lead $high $tree $none" ""
 check "max-quality"      "args=$lead $high $tree opus= sonnet=claude-opus-latest haiku=claude-sonnet-latest" max-quality
 check "economy"          "args=$lead $high $tree opus=claude-sonnet-latest sonnet= haiku=" economy
+check "balanced"         "args=$lead $high $tree opus=claude-opus-latest sonnet=claude-sonnet-latest haiku=claude-haiku-latest" balanced
+check "custom by path"   "args=$lead $high $tree opus= sonnet= haiku=claude-sonnet-latest effort=low" profiles/custom.env.example
 check "own effort"       "args=$lead $tree --model sonnet --effort low $none" "" --model sonnet --effort low
 check "own settings"     "args=$lead $high --settings mine.json $none" "" --settings mine.json
 check "option in prompt" "args=$lead $high $tree -p -- explain --effort $none" "" -p -- explain --effort

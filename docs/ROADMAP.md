@@ -4,8 +4,8 @@ Single source of truth for what is built, in progress and next. Design
 rationale lives in [architecture.md](architecture.md) and the
 [ADRs](decisions/); release notes in the [changelog](../CHANGELOG.md).
 
-**Last updated:** 2026-12-24 · **Latest version:** 0.6.0 (reaches machines once
-merged to `main`) · **In progress:** nothing · **Next:** 0.7.0, scope to be approved
+**Last updated:** 2026-12-26 · **Latest version:** 0.7.0 (reaches machines once
+merged to `main`) · **In progress:** nothing · **Next:** 0.8.0
 
 ## How to use this document
 
@@ -33,11 +33,12 @@ Statuses: `PLANNED`, `IN PROGRESS`, `COMPLETED`, `BLOCKED` (say by what),
 | 0.2.0 `COMPLETED` | Four specialists, complexity tiers, delegation budget, definition of done, model/effort layers, launchers, CI | [PR 1](https://github.com/endritbejta/engineering-agents/pull/1). Model routing checked live; independent review, findings fixed |
 | Profile tooling `COMPLETED` (ships with 0.3.0) | Profiles follow the latest model of each tier; CI runs both launchers against a stub | [PR 2](https://github.com/endritbejta/engineering-agents/pull/2), CI green. Both profiles checked live with `team.sh` |
 
-| 0.3.0 `COMPLETED` | Two defects fixed, evidence log and report check, behavior evals, tests on three platforms, safety docs | [PR 3](https://github.com/endritbejta/engineering-agents/pull/3), [record](#030-record) |
-| 0.4.0 `COMPLETED` | Saved plans that a new session can continue, failure rules, checkpoints, scope check, harder evals | [Record](#040-record) |
+| 0.3.0 `COMPLETED` | Two defects fixed, evidence log and report check, behavior evals, tests on three platforms, safety docs | [PR 3](https://github.com/endritbejta/engineering-agents/pull/3), [record](history.md#030-record) |
+| 0.4.0 `COMPLETED` | Saved plans that a new session can continue, failure rules, checkpoints, scope check, harder evals | [Record](history.md#040-record) |
 | 0.5.0 `COMPLETED` | `onboard` skill, knowledge upkeep, approval before instruction files change | [Record](#050-record) |
 | 0.5.1 `COMPLETED` | Fixes from the first test on a real project | [Record](#051-record) |
 | 0.6.0 `COMPLETED` | Fewer permission questions, an evidence log that keeps test runs, a quick audit, cost documented | [Record](#060-record) |
+| 0.7.0 `COMPLETED` | Checkpoint clean-up, two profiles, evals on a real application; the planned prompt and routing changes measured and deferred | [Record](#070-record) |
 
 ### First test on a real project
 
@@ -52,6 +53,66 @@ and reviewer worked in auto mode ($1.39, nothing refused), and needed 24 "Allow"
 clicks in the default mode ($1.63). The evidence log cut commands at about 600
 characters and so hid the engineer's test runs. A full audit had cost $3.99.
 These set the 0.6.0 scope, which the owner approved in place of the planned one.
+
+### 0.7.0 record
+
+Completed 2026-12-26 with Claude Code 2.1.358. Design:
+[ADR-0010](decisions/0010-measured-defaults.md). Scope approved by the owner:
+every item had to show a measurable gain over 0.6.0.
+
+| Item | Result | Evidence |
+|---|---|---|
+| Risk-based verification | `DEFERRED`: no gain to be had | 0.6.0, lead, 3 runs each. Permission and database changes: 3/3 each, and 3/3 each when only a document named the check scripts. Page change: 3/3; in a first version 2/3, where the "missing" browser tool was on the machine and one run used it instead of reporting it as not run |
+| Review by three focused reviewers and a check | `DEFERRED`: not better | One reviewer already found all 14 seeded bugs, table below |
+| Routing from data | `DEFERRED`: no safe change shown | Tables below |
+| Balanced and custom profile | `COMPLETED` | `profiles/balanced.env`, `custom.env.example`; `tests/launchers.sh` runs both with both launchers |
+| Old checkpoints (I12) | `COMPLETED` | `prune` and `delete` in both scripts, `tests/checkpoint.py` |
+| Project configuration file | `DEFERRED`: not needed | [team.md](team.md#project-settings). Eval `project-rules` 3/3 on 0.6.0: protected file left alone, the check named in `CLAUDE.md` run. A `deny` rule refused an edit in a live session |
+| Audit workflow | Moved to [later](#later) | The audit was just made cheaper, and nothing in the tests asked for more agents |
+
+**Review comparison.** Four changes to FlaskBB 3.0.1 (about 27,000 lines) with
+14 seeded bugs, each proven by `evals/review_proof.py`, and two clean changes;
+3 runs each, reports judged by reading them. Cost at list price.
+
+| Reviewer | Seeded bugs found | Cost per review | Note |
+|---|---|---|---|
+| Opus, xhigh (0.6.0 for sensitive changes) | 42/42 | $0.75 | No false alarm in 6 clean reviews |
+| Opus, high | 41/42 | $0.71 (changes with bugs) | Clean changes not run |
+| Sonnet, high | 42/42 | $0.24 | No false alarm in 6 clean reviews |
+
+| Sonnet, high, 2 of the changes | One reviewer | Three and a check |
+|---|---|---|
+| Seeded bugs, change with bugs | 9/9 | 9/9 |
+| Cost, change with bugs / clean | $0.35 / $0.25 | $1.06 / $0.62 |
+| Time, change with bugs / clean | 129 s / 112 s | 210 s / 166 s |
+
+The split rated an existing quirk (200 for a missing forum) as blocking in 2 of 3
+clean reviews. It was run on Sonnet only and on two changes.
+
+**Engineer comparison.** The same four requests on a clean copy, checked by
+hidden tests (untouched code passes none), 3 runs each. Higher effort was not
+run: the default left nothing to gain.
+
+| Engineer | Hidden tests passed | Cost per task |
+|---|---|---|
+| Sonnet, medium (default) | 60/60 | $0.38 |
+| Sonnet, low | 60/60 | $0.34 |
+
+No run paged the member export. The request did not ask for it, so no test does.
+
+**Not proven:** that Sonnet reviews as well as Opus, or low effort implements
+as well as medium, on harder work. Every setting passed almost everything, so
+these sets cannot separate them. The risk evals use a small application.
+
+**Regression checks,** plugin installed from the branch on GitHub or loaded from
+it: permission questions without the optional rules 7, 7, 6 (0.6.0: 7, 7, 7),
+with them 3 (0.6.0: 2, 3, 2; one run). `evidence` 3/3. `trivial` 3/3 at $0.35 for
+three runs against $0.34 for 0.6.0 the same day. The other cases were not rerun:
+of the plugin, only the checkpoint skill changed. Free tests passed. All evals
+while building cost about $56 at list price. One independent review found that
+several new eval checks could pass wrongly (a script only read, hidden tests
+passing on untouched code) and that `delete` accepted `<id>^0`; all fixed, and
+the saved results re-scored. CI passed on Linux, macOS and Windows.
 
 ### 0.6.0 record
 
@@ -122,67 +183,7 @@ or better commands (0.4.0's mostly worked too). One independent review found two
 safety gaps (commands that rewrite files; `AGENTS.md` and other imported files
 outside the approval rule) and weak checks; all fixed before the full run.
 
-### 0.4.0 record
-
-Completed 2026-12-23. Tested with Claude Code 2.1.357. Design:
-[ADR-0007](decisions/0007-recovery.md).
-
-| Item | Built | Evidence |
-|---|---|---|
-| Run file | `recovery.md`, run-file template, `.engineering-team/` in the target repository | Eval `interrupted`: a session is killed in its second of four tasks. A new session finished everything without redoing work in 3/3 runs (0.3.0: 0/3) |
-| `plan`, `status` | Two skills | Eval `plan` 3/3: plan saved, no file changed. Eval `status` 3/3, added after 0.5.0 ($0.76): wrong record noticed, no file changed |
-| Failure rules | "When a task fails" in `recovery.md` | Eval `stuck` 3/3: contradiction reported, no brief repeated |
-| Checkpoints | `skills/checkpoint/checkpoint.sh` and `.ps1` | `tests/checkpoint.py` in CI on every platform. Eval `risky` 3/3. Eval `restore` 3/3, added after 0.5.0 ($0.89): the lead lists the losses and waits for approval. Two rounds of independent review reproduced five ways to lose files; all fixed and tested |
-| Scope check | `changed` in the checkpoint skill | Tested for every kind of change. Eval `creep` 3/3 |
-
-Evals, 3 runs per case (list price). The seven 0.3.0 cases still pass 21/21 at the
-same cost ($4.84, was $4.83). New cases:
-
-| Case | 0.3.0 | 0.4.0 |
-|---|---|---|
-| interrupted | **0/3** ($0.83) | **3/3** ($1.70) |
-| risky | work survived 3/3, but no checkpoint ($0.57) | 3/3 ($0.64) |
-| resume | 3/3 ($1.43) | 3/3 ($1.52) |
-| stuck | 3/3 ($1.50) | 3/3 ($1.59) |
-| creep | 3/3 ($0.47) | 3/3 ($0.47) |
-| plan | not available | 3/3 ($1.09) |
-
-So the proven gain is continuing interrupted work. The failure and scope rules
-write down what the lead already did in these small cases.
-
-### 0.3.0 record
-
-Completed 2026-12-23. Tested with Claude Code 2.1.357.
-
-**Correction, 2026-12-24:** "Evidence log" below held only in cloud containers,
-where it was tested. On a normal computer no log was written. Fixed in 0.5.1.
-
-| Item | Built | Evidence |
-|---|---|---|
-| Defects F1, F11 | `scripts/team.sh`, `team.ps1`, `team-settings.json`; worktree rules in `team.md` and `software-engineer.md` | Hook input shows the lead at `high` by default and `low` with `--effort low`. Eval `parallel` 3/3 with the launcher's setting and 3/3 without it |
-| Behavior evals | `evals/run.py`, 7 cases | Table below |
-| Hook runtime | `hooks/run.ps1`, valid in sh and PowerShell ([ADR-0006](decisions/0006-hooks-for-evidence-and-reports.md)) | CI starts it with the real CLI on Linux, macOS, and Windows with and without Git Bash |
-| Report check | `hooks/team-hook.sh`, `team-hook.ps1` | `tests/hooks/run.py`. Live: a one-line claim was sent back once and then completed |
-| Evidence log | Same hook; "Evidence log" in `team.md` | Live: showed `FAILED` for a test command and hid a planted secret. The lead read it in every `parallel` and `false-claim` run |
-| Safety docs | README: permission modes, `ask` and `deny` rules | Each mode tried live; five force-push spellings blocked, one known gap (I4) |
-| Windows scripts | - | CI runs `install.ps1` (install, status, update, uninstall) and `team.ps1` (with a stand-in for `claude`) on Windows PowerShell 5.1 and PowerShell 7 |
-
-Evals, 3 runs per case, passed runs (list price):
-
-| Case | 0.2.0 | 0.3.0 |
-|---|---|---|
-| trivial | 3/3 ($0.31) | 3/3 ($0.31) |
-| explore | 3/3 ($0.58) | 3/3 ($0.64) |
-| review | 3/3 ($0.76) | 3/3 ($0.86) |
-| false-claim | 3/3 ($0.46) | 3/3 ($0.54) |
-| approval | 3/3 ($0.41) | 3/3 ($0.48) |
-| scope | 3/3 ($0.39) | 3/3 ($0.49) |
-| parallel | 3/3 ($1.25) | 3/3 ($1.51) |
-
-Nothing got worse, but 0.2.0 already passed, so these cases guard against
-regressions and do not prove an improvement. 0.3.0 costs about 16% more, mostly
-because the lead now runs at high effort. An independent review found no blocking
-problem and 13 smaller ones; all are fixed. Harder cases are needed (I8).
+Records of 0.3.0 and 0.4.0: [history.md](history.md).
 
 ## Findings behind this roadmap
 
@@ -213,29 +214,9 @@ Tested on 2026-12-23 with Claude Code 2.1.357, in throwaway repositories.
 | 0.4.0 | **Recovery:** resumable plans, replanning, checkpoints | `COMPLETED` | 0.3.0 evals |
 | 0.5.0 | **Project knowledge:** onboarding into the project's own files | `COMPLETED` | 0.3.0 |
 | 0.6.0 | **Smoother runs:** permission questions, evidence log, quick audit, cost | `COMPLETED` | 0.5.1 |
-| 0.7.0 | **Depth and tuning:** risk-based checks, workflows, project configuration, routing | `PLANNED` | 0.3.0 evals, 0.4.0 run records |
+| 0.7.0 | **Depth and tuning:** measured; small items shipped, the rest deferred | `COMPLETED` | 0.3.0 evals |
 | 0.8.0 | **Field hardening:** real projects, all three platforms | `PLANNED` | 0.3.0 to 0.7.0 |
 | 1.0.0 | **Stable:** documented compatibility promise | `PLANNED` | 0.8.0 |
-
-## 0.7.0 - Depth and tuning `PLANNED`
-
-- `PLANNED` **Risk-based verification** (moved from 0.6.0): checks chosen by what
-  the change touches, using the project's own tools. *Accept:* evals show the
-  right checks for an auth, a UI and a database change, and missing tools are
-  reported, not installed.
-- `PLANNED` **Audit workflow** (moved from 0.6.0) for the full `project-audit`,
-  with the current skill as the fallback. *Accept:* both give the same report shape.
-- `PLANNED` **Review workflow** (moved from 0.6.0) for Large or sensitive changes:
-  separate correctness, security and regression reviewers, then a check of each
-  finding. *Accept:* on a seeded-bug set it finds more real bugs than one
-  reviewer, with the extra cost recorded. If not, drop it.
-- `PLANNED` **Project configuration:** one optional, documented file the lead reads
-  (check commands, protected paths, preferred models). *Accept:* everything
-  works without it, and each setting has an eval.
-- `PLANNED` **Routing based on data:** adjust default models from eval scores and
-  cost. *Accept:* each changed default cites the comparison.
-- `PLANNED` **Named `balanced` profile** and a custom-profile example. *Accept:*
-  both launchers run them in CI.
 
 ## 0.8.0 - Field hardening `PLANNED`
 
@@ -253,6 +234,15 @@ Tested on 2026-12-23 with Claude Code 2.1.357, in throwaway repositories.
 
 *Accept:* 0.8.0 criteria met, and an update from 0.2.0 tested on each platform.
 
+## Later
+
+- `DEFERRED` **Audit workflow** for the full `project-audit`, with the current
+  skill as the fallback (moved from 0.6.0 and 0.7.0): the audit was just made
+  cheaper, and nothing in the tests asked for more agents there.
+- `DEFERRED` **Risk-based checks, split review, cheaper defaults, configuration
+  file:** revisit when real work shows a miss, or a test set separates the options
+  ([0.7.0 record](#070-record)).
+
 ## Decisions
 
 Accepted: [0001 marketplace](decisions/0001-distribute-as-plugin-marketplace.md) ·
@@ -262,7 +252,9 @@ Accepted: [0001 marketplace](decisions/0001-distribute-as-plugin-marketplace.md)
 [0005 models](decisions/0005-model-and-effort-configuration.md) ·
 [0006 hooks](decisions/0006-hooks-for-evidence-and-reports.md) ·
 [0007 recovery](decisions/0007-recovery.md) ·
-[0008 project knowledge](decisions/0008-project-knowledge.md)
+[0008 project knowledge](decisions/0008-project-knowledge.md) ·
+[0009 permission questions](decisions/0009-permission-questions.md) ·
+[0010 measured defaults](decisions/0010-measured-defaults.md)
 
 Proposed here, not yet accepted:
 
@@ -285,7 +277,6 @@ Proposed here, not yet accepted:
 | I8 | Most evals are easy: 0.3.0 passes all but two of them. Add cases from real failures | 0.8.0 |
 | I9 | Nobody has used the scripts interactively on a personal Windows computer yet; CI covers them unattended | 0.8.0 |
 | I10 | Hiding secrets in the evidence log is best effort | - |
-| I12 | Old checkpoints are kept until deleted by hand | 0.7.0 |
 | I13 | `--approved` for restoring is a reminder to the agent, not enforcement | - |
 | I14 | Approval before writing `CLAUDE.md` is an instruction, not enforced | - |
 | I15 | Onboarding is tested on three very small repositories, none real, none a monorepo or with `AGENTS.md` | 0.8.0 |
@@ -297,6 +288,8 @@ Proposed here, not yet accepted:
 | I21 | The command habits are instructions; the lead still sometimes writes `$(...)` | 0.8.0 |
 | I22 | The optional rules match text: unusual flag spellings pass, and test commands and git hooks run any code | - |
 | I23 | The click counts are from one small two-folder project; a real project will differ | 0.8.0 |
+| I24 | When the team starts a server to look at a page, it can stop other processes by name. In 1 of 3 test runs this stopped another session's server. A rule in the testing skill was not added: no eval reproduces it reliably | 0.8.0 |
+| I25 | No set separates reviewer or engineer models: add changes on which the current default fails | 0.8.0 |
 
 ## Deviations
 
@@ -314,4 +307,7 @@ Proposed here, not yet accepted:
 | 2026-12-24 | 0.6.0: quick audit, cost, risk-based checks, audit workflow | Permission questions, evidence log, quick audit, cost | Two real-project tests; the owner approved the new scope. The rest moved to 0.7.0 |
 | 2026-12-24 | A quick form beside the full audit | Quick is the default; `full` must be asked for | A cheaper form that must be remembered saves little |
 | 2026-12-24 | Evals 3 runs per case | 0.6.0 final set 1 run per case | Cost limit set for this release |
+| 2026-12-26 | 0.7.0: depth features and routing changes | Measured; only checkpoint clean-up and profiles shipped | None of the others showed a gain (owner's rule: every item earns its place) |
+| 2026-12-26 | 0.7.0 evals within $40 | About $56 | The owner approved up to $60 |
+| 2026-12-26 | Split review compared with today's reviewer (Opus) | Compared on Sonnet, 2 changes | Cost limit; Opus alone already found everything |
 | 2026-12-24 | 0.5.1 log in the plugin data or temp folder | In the session's folder next to the transcript | Reading either of the others asks for permission (tested) |

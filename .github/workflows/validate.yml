@@ -42,6 +42,8 @@ jobs:
             if ($errors) { $errors | ForEach-Object { Write-Error "$($f.Name): $_" }; exit 1 }
             "ok $($f.Name)"
           }
+      - name: Check eval scripts compile
+        run: python3 -m py_compile evals/*.py
       - name: Test launchers (bash and PowerShell behave the same)
         run: tests/launchers.sh
 

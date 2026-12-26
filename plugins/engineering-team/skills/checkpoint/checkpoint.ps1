@@ -148,6 +148,30 @@ switch ($command) {
         Save-Checkpoint $label
     }
     'list' { Invoke-Git 'for-each-ref', '--sort=-refname', '--format=%(refname:lstrip=3)  %(contents:subject)', $refs }
+    'prune' {
+        if (-not $rest.Count -or "$($rest[0])" -notmatch '^[0-9]{1,5}$') { Stop-With 'prune needs a number of days, up to 99999' }
+        $cutoff = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - [long]$rest[0] * 86400
+        $old = @(foreach ($line in Invoke-Git 'for-each-ref', '--sort=refname', '--format=%(committerdate:unix) %(refname:lstrip=3)  %(contents:subject)', $refs) {
+                $when, $shown = "$line" -split ' ', 2
+                if ($shown -and [long]$when -le $cutoff) { $shown }
+            })
+        if (-not $old.Count) { "No checkpoints older than $($rest[0]) days." }
+        else {
+            $old
+            "Nothing was deleted. To delete exactly these: delete $(($old | ForEach-Object { ($_ -split ' ')[0] }) -join ' ')"
+        }
+    }
+    'delete' {
+        if (-not $rest.Count) { Stop-With 'delete needs one or more checkpoint ids' }
+        foreach ($id in $rest) { # all of them have to exist before any is deleted
+            # the exact name only: rev-parse would also accept <id>^0 and the like
+            if (-not (Invoke-Git 'show-ref', '--verify', "$refs/$id" -Quiet)) { Stop-With "nothing was deleted: no checkpoint called '$id'" }
+        }
+        foreach ($id in $rest) {
+            Invoke-Git 'update-ref', '-d', "$refs/$id" | Out-Null
+            "Deleted $id"
+        }
+    }
     'changed' {
         if (-not $rest.Count) { Stop-With 'changed needs a checkpoint or commit' }
         $base = Invoke-Git 'rev-parse', '-q', '--verify', "$refs/$($rest[0])^{commit}" -Quiet
@@ -196,6 +220,6 @@ switch ($command) {
         $head = Invoke-Git 'rev-parse', '-q', '--verify', 'HEAD^{commit}' -Quiet
         if ("$was" -ne "$head") { "Note: commits made since then are still on the branch (it was at $was, now $head)." }
     }
-    default { Stop-With 'use: save [label] | list | changed <id> [path...] | restore <id> [--approved]' }
+    default { Stop-With 'use: save [label] | list | changed <id> [path...] | restore <id> [--approved] | prune <days> | delete <id>...' }
 }
 Stop-With '' 0

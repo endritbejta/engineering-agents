@@ -8,6 +8,8 @@
 #   changed <id> [path...]    files that differ from a snapshot or commit now,
 #                             leaving out the given paths
 #   restore <id> [--approved] without --approved: only show what would change
+#   prune <days>              show snapshots older than that; deletes nothing
+#   delete <id>...            delete exactly these snapshots
 #
 # Rules that keep restore safe. Do not relax them without a test:
 #   - Staged changes, commits, branches and the stash are never touched.
@@ -109,6 +111,28 @@ case "$command" in
   list)
     git for-each-ref --sort=-refname --format='%(refname:lstrip=3)  %(contents:subject)' "$refs"
     ;;
+  prune)
+    days=${1:-}
+    case "$days" in '' | *[!0-9]* | ??????*) die "prune needs a number of days, up to 99999" ;; esac
+    while [ "${days#0}" != "$days" ] && [ -n "${days#0}" ]; do days=${days#0}; done # 08 is not octal
+    cutoff=$(($(date +%s) - days * 86400))
+    old=$(git for-each-ref --sort=refname --format='%(committerdate:unix) %(refname:lstrip=3)  %(contents:subject)' "$refs" |
+      while read -r when rest; do [ "$when" -gt "$cutoff" ] || printf '%s\n' "$rest"; done)
+    [ -n "$old" ] || { echo "No checkpoints older than $1 days."; exit 0; }
+    printf '%s\n' "$old"
+    echo "Nothing was deleted. To delete exactly these: delete $(printf '%s\n' "$old" | sed 's/ .*//' | tr '\n' ' ' | sed 's/ $//')"
+    ;;
+  delete)
+    [ $# -ge 1 ] || die "delete needs one or more checkpoint ids"
+    for id in "$@"; do # all of them have to exist before any is deleted
+      # the exact name only: rev-parse would also accept <id>^0 and the like
+      git show-ref --verify --quiet "$refs/$id" || die "nothing was deleted: no checkpoint called '$id'"
+    done
+    for id in "$@"; do
+      git update-ref -d "$refs/$id" || die "could not delete $id"
+      echo "Deleted $id"
+    done
+    ;;
   changed)
     [ $# -ge 1 ] || die "changed needs a checkpoint or commit"
     base=$(git rev-parse -q --verify "$refs/$1^{commit}" || git rev-parse -q --verify "$1^{commit}") || die "no checkpoint or commit called '$1'"
@@ -157,5 +181,5 @@ case "$command" in
     head=$(git rev-parse -q --verify 'HEAD^{commit}' || true)
     [ "$was" = "$head" ] || echo "Note: commits made since then are still on the branch (it was at ${was:-no commit}, now $head)."
     ;;
-  *) die "use: save [label] | list | changed <id> [path...] | restore <id> [--approved]" ;;
+  *) die "use: save [label] | list | changed <id> [path...] | restore <id> [--approved] | prune <days> | delete <id>..." ;;
 esac
