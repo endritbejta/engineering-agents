@@ -66,6 +66,8 @@ def review(repo, prompt, args, log):
                        timeout=args.timeout)
     log.write_text(p.stdout or p.stderr)
     out = json.loads(p.stdout)
+    if out.get("is_error"):  # a usage limit or the cost cap: there is no review to judge
+        raise RuntimeError(f"the session failed: {out.get('result') or out.get('subtype')}")
     return out.get("result", ""), out.get("total_cost_usd", 0.0), time.time() - start
 
 

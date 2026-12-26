@@ -16,7 +16,7 @@ The `engineering-team` plugin provides:
 | Skill | `engineering-standards` | The shared rulebook: principles, quality, testing, security, domains, git, team and delegation rules, approvals, definition of done, templates | - |
 | Skill | `feature-development`, `bug-investigation`, `project-audit` | Procedures, scaled to task complexity | - |
 | Skill | `plan`, `status` | Save a plan without building it; see where saved plans stand | - |
-| Skill | `checkpoint` | Snapshots of your files, including uncommitted ones | - |
+| Skill | `checkpoint` | Snapshots of your files, including uncommitted ones; removes old ones when you ask | - |
 | Skill | `onboard` | Propose a short `CLAUDE.md` with tried commands, or a small update to yours | - |
 
 All names are prefixed `engineering-team:` (e.g. `/engineering-team:project-audit`).

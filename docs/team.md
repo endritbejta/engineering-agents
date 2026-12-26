@@ -87,6 +87,22 @@ you approve the text. Rules: `knowledge.md` in the standards. Why:
 
 Rules: `recovery.md` in the standards. Why: [ADR-0007](decisions/0007-recovery.md).
 
+## Project settings
+
+The team has no configuration file of its own. What a project would put there
+already has a place, which Claude Code reads without the plugin:
+
+| You want | Put it in | How strong |
+|---|---|---|
+| The commands that check the project | `CLAUDE.md` (`/engineering-team:onboard` proposes it) | An instruction the team follows |
+| Files the team must not change | A sentence in `CLAUDE.md` | An instruction |
+| The same, enforced | `permissions.deny` in `.claude/settings.json`, for example `"Edit(vendor/**)"` | Claude Code refuses the edit |
+| Which models the roles use | A [profile](../profiles/README.md), chosen at launch | Applies to every agent of that tier |
+
+A deny rule covers Claude Code's file tools, not every shell command that writes
+a file; see [permissions.md](permissions.md). A model cannot be fixed per project
+by a settings file (ADR-0005).
+
 ## Models and effort
 
 Three layers, each with one job:

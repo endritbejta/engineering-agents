@@ -4,6 +4,21 @@ All notable changes to the `engineering-team` plugin. Versions follow
 [semantic versioning](https://semver.org/) and match `version` in
 `plugins/engineering-team/.claude-plugin/plugin.json`.
 
+## 0.7.0 - 2026-12-26
+
+A measured release: the planned changes to how the team verifies, reviews and
+picks models showed no gain over 0.6.0, so they are not in it (ADR-0010).
+
+- `/engineering-team:checkpoint` can clean up: `prune <days>` shows old
+  checkpoints, `delete <id>...` removes exactly those. Nothing is deleted
+  unless you ask.
+- New profile `balanced` (the models the agents name) and an example of your
+  own, `profiles/custom.env.example`.
+- Documented where project settings go, instead of adding a configuration file
+  ([docs/team.md](docs/team.md#project-settings)).
+- New evals: reviews and implementations on a real forum application with
+  seeded bugs, and checks chosen for permission, page and database changes.
+
 ## 0.6.0 - 2026-12-24
 
 Fewer interruptions and lower audit cost, from two tests on a real project.
