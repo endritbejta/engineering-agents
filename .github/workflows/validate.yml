@@ -4,7 +4,7 @@ on:
   # Branches are tested through their pull request; testing each push too would
   # queue every job twice, and macOS runners are scarce.
   push:
-    branches: [main]
+    branches: [main, claude/depth-tuning-0.7.0]
   pull_request:
 
 permissions:
